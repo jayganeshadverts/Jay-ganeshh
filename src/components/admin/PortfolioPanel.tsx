@@ -21,12 +21,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { PORTFOLIO_CATEGORIES } from "@/data/defaultSiteData";
 import { useSiteData } from "@/context/SiteDataContext";
 import { uploadMediaFile } from "@/lib/cmsStore";
-import type { PortfolioFrameShape, PortfolioItem } from "@/types/cms";
+import type { PortfolioFrameShape, PortfolioItem, PortfolioPlacement } from "@/types/cms";
+
+const PLACEMENT_OPTIONS: { value: PortfolioPlacement; label: string; badge: string }[] = [
+  { value: "both", label: "Both Hero & Portfolio Section", badge: "Hero + Portfolio" },
+  { value: "portfolio", label: "Portfolio Section Only", badge: "Portfolio Only" },
+  { value: "hero", label: "Hero Section Only", badge: "Hero Only" },
+];
 
 const SHAPE_OPTIONS: { value: PortfolioFrameShape; label: string }[] = [
-  { value: "standard", label: "Standard Card (4:3)" },
-  { value: "landscape", label: "Wide Signboard (16:9 · 2-Column)" },
-  { value: "portrait", label: "Portrait Poster / Graphic (3:4)" },
+  { value: "auto", label: "Adapt Box to Media (Auto)" },
+  { value: "landscape", label: "Wide Signboard (16:9 Crop)" },
+  { value: "standard", label: "Standard Card (4:3 Crop)" },
+  { value: "portrait", label: "Portrait Poster (3:4 Crop)" },
 ];
 
 export function PortfolioPanel() {
@@ -34,7 +41,8 @@ export function PortfolioPanel() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>(PORTFOLIO_CATEGORIES[0]);
-  const [frameShape, setFrameShape] = useState<PortfolioFrameShape>("standard");
+  const [placement, setPlacement] = useState<PortfolioPlacement>("both");
+  const [frameShape, setFrameShape] = useState<PortfolioFrameShape>("auto");
   const [imageUrl, setImageUrl] = useState("");
   const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
   const [extraUrlInput, setExtraUrlInput] = useState("");
@@ -52,7 +60,8 @@ export function PortfolioPanel() {
     setEditingId(null);
     setTitle("");
     setCategory(PORTFOLIO_CATEGORIES[0]);
-    setFrameShape("standard");
+    setPlacement("both");
+    setFrameShape("auto");
     setImageUrl("");
     setGalleryUrls([]);
     setExtraUrlInput("");
@@ -68,7 +77,8 @@ export function PortfolioPanel() {
     setEditingId(item.id);
     setTitle(item.title);
     setCategory(item.category);
-    setFrameShape(item.frameShape ?? "standard");
+    setPlacement(item.placement ?? (item.isFeatured ? "both" : "portfolio"));
+    setFrameShape(item.frameShape ?? "auto");
     setImageUrl(item.imageUrl);
     setGalleryUrls(item.galleryUrls ?? []);
     setDimensions(item.dimensions ?? "");
@@ -129,6 +139,7 @@ export function PortfolioPanel() {
       const payload = {
         title: title.trim(),
         category,
+        placement,
         frameShape,
         imageUrl: imageUrl.trim(),
         galleryUrls,
@@ -136,7 +147,7 @@ export function PortfolioPanel() {
         material: material.trim(),
         locationArea: locationArea.trim(),
         description: description.trim(),
-        isFeatured,
+        isFeatured: placement === "hero" ? false : isFeatured,
         visible,
       };
 
@@ -183,22 +194,22 @@ export function PortfolioPanel() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-foreground">Portfolio Manager</h2>
+        <h2 className="text-2xl font-bold text-foreground">Portfolio & Hero Media Manager</h2>
         <p className="text-sm text-muted-foreground">
-          Upload LED boards, shopfront light boards, flex banners, and graphics with specs and multi-photo galleries.
+          Upload LED boards, light boards, flex banners, and graphics. Choose whether each upload appears in the Hero section, Portfolio section, or both — with automatic box sizing that adapts to your photo.
         </p>
       </div>
 
       <Card className="border-border bg-background">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
-            {editingId ? "Edit Portfolio Item" : "Add New Portfolio Item"}
+            {editingId ? "Edit Showcase Item" : "Upload New Work / Media"}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5 sm:col-span-1">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-1.5">
                 <Label htmlFor="port-title">Project Title</Label>
                 <Input
                   id="port-title"
@@ -224,7 +235,22 @@ export function PortfolioPanel() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="port-shape">Bento Frame Shape</Label>
+                <Label htmlFor="port-placement">Showcase Placement</Label>
+                <select
+                  id="port-placement"
+                  value={placement}
+                  onChange={(e) => setPlacement(e.target.value as PortfolioPlacement)}
+                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  {PLACEMENT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="port-shape">Box Sizing Mode</Label>
                 <select
                   id="port-shape"
                   value={frameShape}
@@ -304,8 +330,8 @@ export function PortfolioPanel() {
             </div>
 
             {imageUrl && (
-              <div className="w-40 aspect-[4/3] overflow-hidden rounded-lg border border-border bg-muted">
-                <img src={imageUrl} alt="Main preview" className="h-full w-full object-cover" />
+              <div className="w-48 overflow-hidden rounded-lg border border-border bg-muted">
+                <img src={imageUrl} alt="Adaptive preview" className="w-full h-auto block" />
               </div>
             )}
 
@@ -371,10 +397,12 @@ export function PortfolioPanel() {
             </div>
 
             <div className="flex flex-wrap items-center gap-6 pt-1">
-              <div className="flex items-center gap-2">
-                <Switch id="port-featured" checked={isFeatured} onCheckedChange={setIsFeatured} />
-                <Label htmlFor="port-featured">Feature on Homepage</Label>
-              </div>
+              {placement !== "hero" && (
+                <div className="flex items-center gap-2">
+                  <Switch id="port-featured" checked={isFeatured} onCheckedChange={setIsFeatured} />
+                  <Label htmlFor="port-featured">Show in Homepage “Our Work”</Label>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <Switch id="port-visible" checked={visible} onCheckedChange={setVisible} />
                 <Label htmlFor="port-visible">Visible on Site</Label>
@@ -384,7 +412,7 @@ export function PortfolioPanel() {
             <div className="flex flex-wrap gap-2 pt-2">
               <Button type="submit" disabled={saving || uploading} className="h-10 bg-primary text-primary-foreground">
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{saving ? "Saving..." : editingId ? "Save Changes" : "Add to Portfolio"}</span>
+                <span>{saving ? "Saving..." : editingId ? "Save Changes" : "Add Media"}</span>
               </Button>
               {editingId && (
                 <Button type="button" variant="outline" onClick={resetForm} className="h-10">
@@ -396,14 +424,22 @@ export function PortfolioPanel() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="columns-1 sm:columns-2 lg:columns-3 gap-4">
         {data.portfolios.map((item, idx) => {
           const photoTotal = 1 + (item.galleryUrls?.length ?? 0);
+          const itemPlacement: PortfolioPlacement =
+            item.placement ?? (item.isFeatured ? "both" : "portfolio");
+          const placementBadge =
+            PLACEMENT_OPTIONS.find((p) => p.value === itemPlacement)?.badge ?? "Hero + Portfolio";
+
           return (
-            <Card key={item.id} className="overflow-hidden border-border bg-background flex flex-col justify-between">
+            <Card
+              key={item.id}
+              className="mb-4 break-inside-avoid overflow-hidden border-border bg-background flex flex-col justify-between"
+            >
               <div>
-                <div className="relative aspect-[4/3] bg-muted overflow-hidden border-b border-border">
-                  <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover" />
+                <div className="relative bg-muted overflow-hidden border-b border-border">
+                  <img src={item.imageUrl} alt={item.title} className="w-full h-auto block" />
                   {photoTotal > 1 && (
                     <span className="absolute top-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
                       {photoTotal} photos
@@ -413,12 +449,10 @@ export function PortfolioPanel() {
                 <CardContent className="p-4 space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="secondary">{item.category}</Badge>
-                    {item.frameShape && item.frameShape !== "standard" && (
-                      <Badge variant="outline" className="capitalize">
-                        {item.frameShape}
-                      </Badge>
-                    )}
-                    {item.isFeatured && <Badge className="bg-primary/15 text-primary border-0">Featured</Badge>}
+                    <Badge className="bg-primary/15 text-primary border-0">{placementBadge}</Badge>
+                    <Badge variant="outline" className="capitalize">
+                      {item.frameShape === "auto" || !item.frameShape ? "Auto Box" : item.frameShape}
+                    </Badge>
                     {!item.visible && <Badge variant="outline">Hidden</Badge>}
                   </div>
                   <p className="font-semibold text-sm text-foreground">{item.title}</p>
@@ -478,7 +512,7 @@ export function PortfolioPanel() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete portfolio item?</AlertDialogTitle>
             <AlertDialogDescription>
-              This item will be removed from both the homepage showcase and the Portfolio page.
+              This item will be removed from both the Hero showcase and the Portfolio page.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

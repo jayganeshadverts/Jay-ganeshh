@@ -32,7 +32,8 @@ create table if not exists public.portfolios (
   dimensions text not null default '',
   material text not null default '',
   location_area text not null default '',
-  frame_shape text not null default 'standard',
+  placement text not null default 'both',
+  frame_shape text not null default 'auto',
   is_featured boolean not null default false,
   visible boolean not null default true,
   sort_order integer not null default 0,
@@ -44,7 +45,8 @@ alter table public.portfolios add column if not exists gallery_urls jsonb not nu
 alter table public.portfolios add column if not exists dimensions text not null default '';
 alter table public.portfolios add column if not exists material text not null default '';
 alter table public.portfolios add column if not exists location_area text not null default '';
-alter table public.portfolios add column if not exists frame_shape text not null default 'standard';
+alter table public.portfolios add column if not exists placement text not null default 'both';
+alter table public.portfolios add column if not exists frame_shape text not null default 'auto';
 
 -- 4. Customer reviews (manually curated via Admin Dashboard)
 create table if not exists public.reviews (

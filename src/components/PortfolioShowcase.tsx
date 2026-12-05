@@ -1,28 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Images,
-  Layers,
-  MapPin,
-  Maximize2,
-  Ruler,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight, Images, Maximize2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { WhatsAppIcon } from "./WhatsAppIcon";
+import { Button } from "@/components/ui/button";
+import { PortfolioLightbox } from "./PortfolioLightbox";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildWhatsAppUrl } from "@/lib/contactHelpers";
 import type { PortfolioFrameShape, PortfolioItem } from "@/types/cms";
 
 interface PortfolioShowcaseProps {
@@ -30,10 +13,11 @@ interface PortfolioShowcaseProps {
   showHeader?: boolean;
 }
 
-const FRAME_CLASSES: Record<PortfolioFrameShape, string> = {
-  standard: "aspect-[4/3]",
-  landscape: "aspect-[16/10] sm:col-span-2 sm:aspect-[16/9]",
-  portrait: "aspect-[3/4] sm:row-span-2 sm:aspect-auto sm:min-h-[420px] sm:h-full",
+const IMAGE_SHAPE_CLASSES: Record<PortfolioFrameShape, string> = {
+  auto: "w-full h-auto block",
+  standard: "w-full aspect-[4/3] object-cover block",
+  landscape: "w-full aspect-[16/9] object-cover block",
+  portrait: "w-full aspect-[3/4] object-cover block",
 };
 
 export const PortfolioShowcase = ({
@@ -45,10 +29,12 @@ export const PortfolioShowcase = ({
   const { data, trackEvent } = useSiteData();
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [activeItem, setActiveItem] = useState<PortfolioItem | null>(null);
-  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
 
   const visibleItems = useMemo(
-    () => data.portfolios.filter((item) => item.visible),
+    () =>
+      data.portfolios.filter(
+        (item) => item.visible && item.placement !== "hero"
+      ),
     [data.portfolios]
   );
 
@@ -71,35 +57,9 @@ export const PortfolioShowcase = ({
       ? displayPool.filter((item) => item.category === selectedCategory)
       : displayPool;
 
-  const activePhotos = useMemo(() => {
-    if (!activeItem) return [];
-    const list = [activeItem.imageUrl, ...(activeItem.galleryUrls ?? [])].filter(Boolean);
-    return Array.from(new Set(list));
-  }, [activeItem]);
-
-  useEffect(() => {
-    if (!activeItem || activePhotos.length <= 1) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") {
-        setActivePhotoIdx((idx) => (idx + 1) % activePhotos.length);
-      } else if (e.key === "ArrowLeft") {
-        setActivePhotoIdx((idx) => (idx - 1 + activePhotos.length) % activePhotos.length);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeItem, activePhotos.length]);
-
   const openLightbox = (item: PortfolioItem) => {
     setActiveItem(item);
-    setActivePhotoIdx(0);
     trackEvent("portfolio_view", location.pathname, item.title);
-  };
-
-  const buildSimilarWhatsAppUrl = (item: PortfolioItem) => {
-    const specParts = [item.category, item.material, item.dimensions].filter(Boolean).join(", ");
-    const msg = `Hello, I saw "${item.title}" (${specParts}) in your portfolio and would like a quote for something similar.`;
-    return buildWhatsAppUrl(data.config.contact.whatsapp, msg);
   };
 
   return (
@@ -174,9 +134,10 @@ export const PortfolioShowcase = ({
             {t("work.empty")}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 grid-flow-dense">
+          <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 sm:gap-6">
             {filteredItems.map((item) => {
-              const shapeClass = FRAME_CLASSES[item.frameShape ?? "standard"] ?? FRAME_CLASSES.standard;
+              const imgClass =
+                IMAGE_SHAPE_CLASSES[item.frameShape ?? "auto"] ?? IMAGE_SHAPE_CLASSES.auto;
               const totalPhotos = 1 + (item.galleryUrls?.length ?? 0);
 
               return (
@@ -185,12 +146,12 @@ export const PortfolioShowcase = ({
                   type="button"
                   onClick={() => openLightbox(item)}
                   aria-label={`View ${item.title}`}
-                  className={`group relative w-full overflow-hidden rounded-2xl bg-muted text-left shadow-lux-md lux-card-interactive focus-visible:outline-primary ${shapeClass}`}
+                  className="group relative mb-5 sm:mb-6 break-inside-avoid block w-full overflow-hidden rounded-2xl bg-muted text-left shadow-lux-md lux-card-interactive focus-visible:outline-primary"
                 >
                   <img
                     src={item.imageUrl}
                     alt={item.title}
-                    className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.04]"
+                    className={`${imgClass} img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]`}
                     loading="lazy"
                     decoding="async"
                   />
@@ -227,151 +188,7 @@ export const PortfolioShowcase = ({
         )}
       </div>
 
-      <Dialog open={Boolean(activeItem)} onOpenChange={(open) => !open && setActiveItem(null)}>
-        <DialogContent className="max-w-4xl p-4 sm:p-6 shadow-lux-lg overscroll-contain max-h-[92dvh] overflow-y-auto">
-          {activeItem && (
-            <>
-              <DialogHeader className="text-left">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <Badge variant="secondary">{activeItem.category}</Badge>
-                  {activePhotos.length > 1 && (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      Photo {activePhotoIdx + 1} of {activePhotos.length}
-                    </span>
-                  )}
-                </div>
-                <DialogTitle className="text-xl sm:text-2xl">{activeItem.title}</DialogTitle>
-                {activeItem.description && (
-                  <DialogDescription className="text-sm leading-relaxed">
-                    {activeItem.description}
-                  </DialogDescription>
-                )}
-              </DialogHeader>
-
-              <div className="relative mt-2 overflow-hidden rounded-xl border border-border bg-muted flex items-center justify-center min-h-[240px] max-h-[60dvh]">
-                <img
-                  src={activePhotos[activePhotoIdx] || activeItem.imageUrl}
-                  alt={`${activeItem.title} — photo ${activePhotoIdx + 1}`}
-                  className="max-h-[58dvh] w-auto object-contain"
-                />
-
-                {activePhotos.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Previous photo"
-                      onClick={() =>
-                        setActivePhotoIdx((idx) => (idx - 1 + activePhotos.length) % activePhotos.length)
-                      }
-                      className="absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition-colors"
-                    >
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next photo"
-                      onClick={() => setActivePhotoIdx((idx) => (idx + 1) % activePhotos.length)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition-colors"
-                    >
-                      <ChevronRight className="h-5 w-5" />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {activePhotos.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto py-1">
-                  {activePhotos.map((src, idx) => (
-                    <button
-                      key={`${src}-${idx}`}
-                      type="button"
-                      onClick={() => setActivePhotoIdx(idx)}
-                      aria-label={`Select photo ${idx + 1}`}
-                      className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
-                        idx === activePhotoIdx
-                          ? "border-primary ring-2 ring-primary/30"
-                          : "border-border opacity-70 hover:opacity-100"
-                      }`}
-                    >
-                      <img src={src} alt="" className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {(activeItem.dimensions || activeItem.material || activeItem.locationArea) && (
-                <div className="grid gap-2 sm:grid-cols-3 pt-1">
-                  {activeItem.dimensions && (
-                    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
-                      <Ruler className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                          {t("work.size_label")}
-                        </p>
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {activeItem.dimensions}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {activeItem.material && (
-                    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
-                      <Layers className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                          {t("work.material_label")}
-                        </p>
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {activeItem.material}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {activeItem.locationArea && (
-                    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
-                      <MapPin className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                          {t("work.area_label")}
-                        </p>
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {activeItem.locationArea}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row gap-3 pt-2 border-t border-border">
-                <Button asChild className="h-11 flex-1 bg-primary text-primary-foreground shadow-lux-sm lux-btn-pop">
-                  <a
-                    href={buildSimilarWhatsAppUrl(activeItem)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() =>
-                      trackEvent("whatsapp_click", location.pathname, `Portfolio Similar: ${activeItem.title}`)
-                    }
-                  >
-                    <WhatsAppIcon className="h-4 w-4" />
-                    <span>{t("work.enquire_similar")}</span>
-                  </a>
-                </Button>
-
-                <Button variant="outline" asChild className="h-11 flex-1 shadow-lux-sm lux-btn-pop">
-                  <Link
-                    to={`/contact?service=${encodeURIComponent(activeItem.category)}&project=${encodeURIComponent(activeItem.title)}`}
-                    onClick={() => setActiveItem(null)}
-                  >
-                    <span>{t("work.request_quote")}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PortfolioLightbox item={activeItem} onClose={() => setActiveItem(null)} />
     </section>
   );
 };

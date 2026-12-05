@@ -1,18 +1,41 @@
+import { useState } from "react";
 import { ArrowRight, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { PortfolioLightbox } from "./PortfolioLightbox";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 import { useSiteData } from "@/context/SiteDataContext";
 import { buildWhatsAppUrl } from "@/lib/contactHelpers";
+import type { PortfolioFrameShape, PortfolioItem } from "@/types/cms";
+
+const HERO_SHAPE_CLASSES: Record<PortfolioFrameShape, string> = {
+  auto: "w-full h-auto block",
+  standard: "w-full aspect-[4/3] object-cover block",
+  landscape: "w-full aspect-[16/9] object-cover block",
+  portrait: "w-full aspect-[3/4] object-cover block",
+};
 
 export const Hero = () => {
   const { t } = useTranslation();
   const { data, trackEvent } = useSiteData();
   const { config, portfolios } = data;
+  const [activeItem, setActiveItem] = useState<PortfolioItem | null>(null);
 
-  const showcaseItems = portfolios.filter((p) => p.visible).slice(0, 3);
+  const showcaseItems = portfolios
+    .filter((p) => {
+      if (!p.visible) return false;
+      if (p.placement) return p.placement === "hero" || p.placement === "both";
+      return p.isFeatured;
+    })
+    .slice(0, 4);
+
   const whatsappUrl = buildWhatsAppUrl(config.contact.whatsapp, config.contact.whatsappPrefill);
+
+  const openHeroItem = (item: PortfolioItem) => {
+    setActiveItem(item);
+    trackEvent("portfolio_view", "/", `Hero: ${item.title}`);
+  };
 
   return (
     <section
@@ -72,44 +95,41 @@ export const Hero = () => {
             </div>
           </div>
 
-          <div className="lux-enter lux-delay-2 grid grid-cols-2 gap-4 sm:gap-5">
-            {showcaseItems[0] && (
-              <Link
-                to="/portfolio"
-                onClick={() => trackEvent("portfolio_view", "/", showcaseItems[0].title)}
-                className="group relative aspect-[3/4] overflow-hidden rounded-2xl bg-muted shadow-lux-lg lux-card-interactive"
-              >
-                <img
-                  src={showcaseItems[0].imageUrl}
-                  alt={showcaseItems[0].title}
-                  className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]"
-                  fetchPriority="high"
-                  decoding="async"
-                />
-              </Link>
-            )}
-
-            <div className="grid grid-rows-2 gap-4 sm:gap-5">
-              {showcaseItems.slice(1, 3).map((item) => (
-                <Link
-                  key={item.id}
-                  to="/portfolio"
-                  onClick={() => trackEvent("portfolio_view", "/", item.title)}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-muted shadow-lux-md lux-card-interactive"
-                >
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]"
-                    loading="eager"
-                    decoding="async"
-                  />
-                </Link>
-              ))}
+          {showcaseItems.length > 0 && (
+            <div
+              className={`lux-enter lux-delay-2 ${
+                showcaseItems.length === 1
+                  ? "w-full"
+                  : "columns-1 sm:columns-2 gap-4 sm:gap-5"
+              }`}
+            >
+              {showcaseItems.map((item, idx) => {
+                const imgClass = HERO_SHAPE_CLASSES[item.frameShape ?? "auto"] ?? HERO_SHAPE_CLASSES.auto;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openHeroItem(item)}
+                    aria-label={`View ${item.title}`}
+                    className="group relative mb-4 sm:mb-5 break-inside-avoid block w-full overflow-hidden rounded-2xl bg-muted text-left shadow-lux-lg lux-card-interactive focus-visible:outline-primary"
+                  >
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      className={`${imgClass} img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.03]`}
+                      fetchPriority={idx === 0 ? "high" : "auto"}
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          )}
         </div>
       </div>
+
+      <PortfolioLightbox item={activeItem} onClose={() => setActiveItem(null)} />
     </section>
   );
 };
