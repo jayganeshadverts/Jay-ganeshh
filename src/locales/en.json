@@ -24,7 +24,12 @@
     "subheading": "A creative showcase of quality advertising and flex printing delivered in Pune.",
     "view_all": "View All Work",
     "all_categories": "All",
-    "empty": "Portfolio items are currently being updated."
+    "empty": "Portfolio items are currently being updated.",
+    "size_label": "Size",
+    "material_label": "Material",
+    "area_label": "Location",
+    "enquire_similar": "Enquire Similar on WhatsApp",
+    "request_quote": "Request Formal Quote"
   },
   "services_sec": {
     "badge": "Our Services",

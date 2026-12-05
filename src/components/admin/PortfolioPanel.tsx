@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Images, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -21,14 +21,26 @@ import { Textarea } from "@/components/ui/textarea";
 import { PORTFOLIO_CATEGORIES } from "@/data/defaultSiteData";
 import { useSiteData } from "@/context/SiteDataContext";
 import { uploadMediaFile } from "@/lib/cmsStore";
-import type { PortfolioItem } from "@/types/cms";
+import type { PortfolioFrameShape, PortfolioItem } from "@/types/cms";
+
+const SHAPE_OPTIONS: { value: PortfolioFrameShape; label: string }[] = [
+  { value: "standard", label: "Standard Card (4:3)" },
+  { value: "landscape", label: "Wide Signboard (16:9 · 2-Column)" },
+  { value: "portrait", label: "Portrait Poster / Graphic (3:4)" },
+];
 
 export function PortfolioPanel() {
   const { data, updatePortfolios } = useSiteData();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>(PORTFOLIO_CATEGORIES[0]);
+  const [frameShape, setFrameShape] = useState<PortfolioFrameShape>("standard");
   const [imageUrl, setImageUrl] = useState("");
+  const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
+  const [extraUrlInput, setExtraUrlInput] = useState("");
+  const [dimensions, setDimensions] = useState("");
+  const [material, setMaterial] = useState("");
+  const [locationArea, setLocationArea] = useState("");
   const [description, setDescription] = useState("");
   const [isFeatured, setIsFeatured] = useState(true);
   const [visible, setVisible] = useState(true);
@@ -40,7 +52,13 @@ export function PortfolioPanel() {
     setEditingId(null);
     setTitle("");
     setCategory(PORTFOLIO_CATEGORIES[0]);
+    setFrameShape("standard");
     setImageUrl("");
+    setGalleryUrls([]);
+    setExtraUrlInput("");
+    setDimensions("");
+    setMaterial("");
+    setLocationArea("");
     setDescription("");
     setIsFeatured(true);
     setVisible(true);
@@ -50,20 +68,26 @@ export function PortfolioPanel() {
     setEditingId(item.id);
     setTitle(item.title);
     setCategory(item.category);
+    setFrameShape(item.frameShape ?? "standard");
     setImageUrl(item.imageUrl);
+    setGalleryUrls(item.galleryUrls ?? []);
+    setDimensions(item.dimensions ?? "");
+    setMaterial(item.material ?? "");
+    setLocationArea(item.locationArea ?? "");
     setDescription(item.description);
     setIsFeatured(item.isFeatured);
     setVisible(item.visible);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePrimaryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
     try {
       const url = await uploadMediaFile(file, "portfolio");
       setImageUrl(url);
-      toast.success("Image ready.");
+      toast.success("Main image ready.");
     } catch {
       toast.error("Could not process image.");
     } finally {
@@ -71,39 +95,60 @@ export function PortfolioPanel() {
     }
   };
 
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const uploaded = await Promise.all(files.map((f) => uploadMediaFile(f, "portfolio")));
+      setGalleryUrls((prev) => [...prev, ...uploaded]);
+      toast.success(`Added ${uploaded.length} gallery photo(s).`);
+    } catch {
+      toast.error("Could not upload gallery photo(s).");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const addGalleryUrl = () => {
+    const clean = extraUrlInput.trim();
+    if (!clean) return;
+    setGalleryUrls((prev) => [...prev, clean]);
+    setExtraUrlInput("");
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !imageUrl.trim()) {
-      toast.error("Please add both a title and an image.");
+      toast.error("Please add both a title and a main image.");
       return;
     }
 
     setSaving(true);
     try {
+      const payload = {
+        title: title.trim(),
+        category,
+        frameShape,
+        imageUrl: imageUrl.trim(),
+        galleryUrls,
+        dimensions: dimensions.trim(),
+        material: material.trim(),
+        locationArea: locationArea.trim(),
+        description: description.trim(),
+        isFeatured,
+        visible,
+      };
+
       let next: PortfolioItem[];
       if (editingId) {
         next = data.portfolios.map((item) =>
-          item.id === editingId
-            ? {
-                ...item,
-                title: title.trim(),
-                category,
-                imageUrl: imageUrl.trim(),
-                description: description.trim(),
-                isFeatured,
-                visible,
-              }
-            : item
+          item.id === editingId ? { ...item, ...payload } : item
         );
       } else {
         const newItem: PortfolioItem = {
           id: `port-${Date.now().toString(36)}`,
-          title: title.trim(),
-          category,
-          imageUrl: imageUrl.trim(),
-          description: description.trim(),
-          isFeatured,
-          visible,
+          ...payload,
           sortOrder: data.portfolios.length + 1,
           createdAt: new Date().toISOString(),
         };
@@ -140,7 +185,7 @@ export function PortfolioPanel() {
       <div>
         <h2 className="text-2xl font-bold text-foreground">Portfolio Manager</h2>
         <p className="text-sm text-muted-foreground">
-          Upload new flex banners, LED boards, festival posters, or card designs directly from your phone or PC.
+          Upload LED boards, shopfront light boards, flex banners, and graphics with specs and multi-photo galleries.
         </p>
       </div>
 
@@ -152,14 +197,14 @@ export function PortfolioPanel() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5 sm:col-span-1">
                 <Label htmlFor="port-title">Project Title</Label>
                 <Input
                   id="port-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Kothrud Shopfront 3D LED Board"
+                  placeholder="e.g., 3D Acrylic LED Shop Board"
                   className="h-11"
                 />
               </div>
@@ -178,11 +223,59 @@ export function PortfolioPanel() {
                   ))}
                 </select>
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="port-shape">Bento Frame Shape</Label>
+                <select
+                  id="port-shape"
+                  value={frameShape}
+                  onChange={(e) => setFrameShape(e.target.value as PortfolioFrameShape)}
+                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  {SHAPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="port-size">Size / Dimensions (optional)</Label>
+                <Input
+                  id="port-size"
+                  value={dimensions}
+                  onChange={(e) => setDimensions(e.target.value)}
+                  placeholder="e.g., 12 × 4 ft"
+                  className="h-11"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="port-mat">Material / Lighting (optional)</Label>
+                <Input
+                  id="port-mat"
+                  value={material}
+                  onChange={(e) => setMaterial(e.target.value)}
+                  placeholder="e.g., 3D Acrylic + Warm LED"
+                  className="h-11"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="port-area">Location / Area (optional)</Label>
+                <Input
+                  id="port-area"
+                  value={locationArea}
+                  onChange={(e) => setLocationArea(e.target.value)}
+                  placeholder="e.g., Paud Road, Kothrud"
+                  className="h-11"
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 items-end">
               <div className="space-y-1.5">
-                <Label htmlFor="port-url">Image URL or Uploaded Path</Label>
+                <Label htmlFor="port-url">Main Cover Photo URL</Label>
                 <Input
                   id="port-url"
                   value={imageUrl}
@@ -192,38 +285,88 @@ export function PortfolioPanel() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="port-file">Or Upload Image File</Label>
+                <Label htmlFor="port-file">Or Upload Main Cover Photo</Label>
                 <label
                   htmlFor="port-file"
                   className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-input bg-muted/40 px-4 text-sm font-medium hover:bg-muted transition-colors"
                 >
                   <Upload className="h-4 w-4 text-primary" aria-hidden="true" />
-                  <span>{uploading ? "Uploading..." : "Choose Photo"}</span>
+                  <span>{uploading ? "Uploading..." : "Choose Cover Photo"}</span>
                 </label>
                 <input
                   id="port-file"
                   type="file"
                   accept="image/*"
                   className="sr-only"
-                  onChange={handleFileChange}
+                  onChange={handlePrimaryUpload}
                 />
               </div>
             </div>
 
             {imageUrl && (
               <div className="w-40 aspect-[4/3] overflow-hidden rounded-lg border border-border bg-muted">
-                <img src={imageUrl} alt="Preview" className="h-full w-full object-cover" />
+                <img src={imageUrl} alt="Main preview" className="h-full w-full object-cover" />
               </div>
             )}
 
+            <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-4">
+              <Label className="text-sm font-semibold">
+                Additional Gallery Photos (Close-ups, Night-Lit View, Installed Angles)
+              </Label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  value={extraUrlInput}
+                  onChange={(e) => setExtraUrlInput(e.target.value)}
+                  placeholder="Paste extra photo URL..."
+                  className="h-10 bg-background"
+                />
+                <Button type="button" variant="outline" onClick={addGalleryUrl} className="h-10 shrink-0">
+                  Add URL
+                </Button>
+                <label
+                  htmlFor="port-gallery-files"
+                  className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-input bg-background px-3.5 text-sm font-medium hover:bg-muted"
+                >
+                  <Images className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <span>Upload Extra Photos</span>
+                </label>
+                <input
+                  id="port-gallery-files"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={handleGalleryUpload}
+                />
+              </div>
+
+              {galleryUrls.length > 0 && (
+                <div className="flex flex-wrap gap-3 pt-2">
+                  {galleryUrls.map((src, idx) => (
+                    <div key={`${src}-${idx}`} className="relative h-20 w-24 rounded-lg overflow-hidden border border-border bg-muted">
+                      <img src={src} alt={`Gallery ${idx + 1}`} className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        aria-label={`Remove gallery photo ${idx + 1}`}
+                        onClick={() => setGalleryUrls((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="port-desc">Short Description (shown in lightbox)</Label>
+              <Label htmlFor="port-desc">Project Notes (shown in lightbox)</Label>
               <Textarea
                 id="port-desc"
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Material, dimensions, or client note..."
+                placeholder="Details about finish, LED type, mounting, or client..."
               />
             </div>
 
@@ -254,62 +397,80 @@ export function PortfolioPanel() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {data.portfolios.map((item, idx) => (
-          <Card key={item.id} className="overflow-hidden border-border bg-background flex flex-col justify-between">
-            <div>
-              <div className="aspect-[4/3] bg-muted overflow-hidden border-b border-border">
-                <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover" />
-              </div>
-              <CardContent className="p-4 space-y-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="secondary">{item.category}</Badge>
-                  {item.isFeatured && <Badge className="bg-primary/15 text-primary border-0">Featured</Badge>}
-                  {!item.visible && <Badge variant="outline">Hidden</Badge>}
+        {data.portfolios.map((item, idx) => {
+          const photoTotal = 1 + (item.galleryUrls?.length ?? 0);
+          return (
+            <Card key={item.id} className="overflow-hidden border-border bg-background flex flex-col justify-between">
+              <div>
+                <div className="relative aspect-[4/3] bg-muted overflow-hidden border-b border-border">
+                  <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover" />
+                  {photoTotal > 1 && (
+                    <span className="absolute top-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
+                      {photoTotal} photos
+                    </span>
+                  )}
                 </div>
-                <p className="font-semibold text-sm text-foreground">{item.title}</p>
-              </CardContent>
-            </div>
-            <div className="px-4 pb-4 flex items-center justify-between gap-2 border-t border-border pt-3">
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => moveItem(idx, -1)}
-                  disabled={idx === 0}
-                  aria-label="Move up"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => moveItem(idx, 1)}
-                  disabled={idx === data.portfolios.length - 1}
-                  aria-label="Move down"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </Button>
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="secondary">{item.category}</Badge>
+                    {item.frameShape && item.frameShape !== "standard" && (
+                      <Badge variant="outline" className="capitalize">
+                        {item.frameShape}
+                      </Badge>
+                    )}
+                    {item.isFeatured && <Badge className="bg-primary/15 text-primary border-0">Featured</Badge>}
+                    {!item.visible && <Badge variant="outline">Hidden</Badge>}
+                  </div>
+                  <p className="font-semibold text-sm text-foreground">{item.title}</p>
+                  {(item.dimensions || item.material) && (
+                    <p className="text-xs text-muted-foreground">
+                      {[item.dimensions, item.material].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                </CardContent>
               </div>
-              <div className="flex items-center gap-1">
-                <Button variant="outline" size="sm" className="h-8 px-2.5" onClick={() => startEdit(item)}>
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Edit</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 text-destructive hover:text-destructive"
-                  aria-label={`Delete ${item.title}`}
-                  onClick={() => setDeleteId(item.id)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+              <div className="px-4 pb-4 flex items-center justify-between gap-2 border-t border-border pt-3">
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => moveItem(idx, -1)}
+                    disabled={idx === 0}
+                    aria-label="Move up"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => moveItem(idx, 1)}
+                    disabled={idx === data.portfolios.length - 1}
+                    aria-label="Move down"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" size="sm" className="h-8 px-2.5" onClick={() => startEdit(item)}>
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 text-destructive hover:text-destructive"
+                    aria-label={`Delete ${item.title}`}
+                    onClick={() => setDeleteId(item.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </div>
 
       <AlertDialog open={Boolean(deleteId)} onOpenChange={(open) => !open && setDeleteId(null)}>

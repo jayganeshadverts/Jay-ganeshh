@@ -22,19 +22,26 @@ export const ContactSection = () => {
   const serviceOptions = data.services.filter((s) => s.visible).map((s) => s.title);
 
   const preselectedService = searchParams.get("service") || serviceOptions[0] || "Flex & Vinyl Printing";
+  const preselectedProject = searchParams.get("project") || "";
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [service, setService] = useState(preselectedService);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(
+    preselectedProject ? `Interested in a design/board similar to: ${preselectedProject}` : ""
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmittedText, setLastSubmittedText] = useState<string | null>(null);
 
   useEffect(() => {
     const paramService = searchParams.get("service");
+    const paramProject = searchParams.get("project");
     if (paramService) setService(paramService);
+    if (paramProject) {
+      setMessage(`Interested in a design/board similar to: ${paramProject}`);
+    }
   }, [searchParams]);
 
   const validate = () => {
@@ -313,6 +320,9 @@ export const ContactSection = () => {
                         {opt}
                       </option>
                     ))}
+                    {service && !serviceOptions.includes(service) && (
+                      <option value={service}>{service}</option>
+                    )}
                     <option value="Other Custom Printing">Other Custom Printing</option>
                   </select>
                 </div>

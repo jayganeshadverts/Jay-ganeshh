@@ -43,12 +43,19 @@ export interface ClientItem {
   sortOrder: number;
 }
 
+export type PortfolioFrameShape = "standard" | "landscape" | "portrait";
+
 export interface PortfolioItem {
   id: string;
   title: string;
   category: string;
   imageUrl: string;
+  galleryUrls?: string[];
   description: string;
+  dimensions?: string;
+  material?: string;
+  locationArea?: string;
+  frameShape?: PortfolioFrameShape;
   isFeatured: boolean;
   visible: boolean;
   sortOrder: number;
