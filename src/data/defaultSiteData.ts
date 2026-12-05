@@ -24,6 +24,7 @@ export const DEFAULT_SITE_DATA: SiteDataBundle = {
       "Jay Ganesh Advertising is a trusted printing and signage studio in Kothrud, Pune. Led by Ashutosh Gaware, we help local shops, institutions, and brands turn ideas into sharp, weather-durable prints and memorable visual designs.",
     aboutMission:
       "Deliver vibrant color accuracy, sturdy finishing, and honest turnaround times — whether you need a single shop signboard, an event backdrop, or 5,000 promotional pamphlets.",
+    googleTagId: "",
     promoBanner: {
       enabled: false,
       text: "Festival & Event Flex Bookings Open — Same-day design proofs available in Kothrud, Pune.",

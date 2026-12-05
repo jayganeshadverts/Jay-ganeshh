@@ -353,6 +353,20 @@ export function SiteSettingsPanel() {
                 onChange={(e) => setForm({ ...form, aboutMission: e.target.value })}
               />
             </div>
+
+            <div className="space-y-1.5 border-t border-border pt-4">
+              <Label htmlFor="cfg-gtag">Google Analytics / Google Ads Tag ID (optional)</Label>
+              <Input
+                id="cfg-gtag"
+                value={form.googleTagId ?? ""}
+                onChange={(e) => setForm({ ...form, googleTagId: e.target.value })}
+                placeholder="e.g., G-XXXXXXXXXX or AW-XXXXXXXXXX"
+                className="h-11 max-w-md"
+              />
+              <p className="text-xs text-muted-foreground">
+                Automatically sends WhatsApp clicks, phone clicks, and quote submissions to Google Analytics / Google Ads.
+              </p>
+            </div>
           </CardContent>
         </Card>
 

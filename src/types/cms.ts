@@ -29,6 +29,7 @@ export interface SiteConfig {
   heroDescription: string;
   aboutStory: string;
   aboutMission: string;
+  googleTagId?: string;
   promoBanner: PromoBannerConfig;
   contact: ContactConfig;
 }

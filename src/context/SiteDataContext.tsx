@@ -9,6 +9,7 @@ import {
   saveServices,
   trackAnalyticsEvent,
 } from "@/lib/cmsStore";
+import { initGoogleTag, sendGoogleTagEvent } from "@/lib/gtag";
 import type {
   AnalyticsEventType,
   ClientItem,
@@ -50,6 +51,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    initGoogleTag(data.config.googleTagId);
+  }, [data.config.googleTagId]);
+
   const updateConfig = useCallback(async (config: SiteConfig) => {
     setData((prev) => ({ ...prev, config }));
     await saveConfig(config);
@@ -77,6 +82,9 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
 
   const trackEvent = useCallback((eventType: AnalyticsEventType, path: string, label?: string) => {
     void trackAnalyticsEvent(eventType, path, label);
+    if (eventType !== "page_view") {
+      sendGoogleTagEvent(eventType, { page_path: path, event_label: label });
+    }
   }, []);
 
   return (
