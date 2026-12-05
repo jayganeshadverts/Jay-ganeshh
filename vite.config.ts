@@ -8,6 +8,9 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
+  preview: {
+    allowedHosts: ["jay-ganesh.onrender.com", ".onrender.com"],
+  },
   plugins: [react()].filter(Boolean),
   resolve: {
     alias: {
