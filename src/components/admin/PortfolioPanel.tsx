@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Images, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Images, Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -13,21 +13,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { PORTFOLIO_CATEGORIES } from "@/data/defaultSiteData";
+import { DEFAULT_SITE_DATA, PORTFOLIO_CATEGORIES } from "@/data/defaultSiteData";
 import { useSiteData } from "@/context/SiteDataContext";
 import { uploadMediaFile } from "@/lib/cmsStore";
-import type { PortfolioFrameShape, PortfolioItem, PortfolioPlacement } from "@/types/cms";
+import type { HeroShowcaseSlot, PortfolioFrameShape, PortfolioItem } from "@/types/cms";
 
-const PLACEMENT_OPTIONS: { value: PortfolioPlacement; label: string; badge: string }[] = [
-  { value: "both", label: "Both Hero & Portfolio Section", badge: "Hero + Portfolio" },
-  { value: "portfolio", label: "Portfolio Section Only", badge: "Portfolio Only" },
-  { value: "hero", label: "Hero Section Only", badge: "Hero Only" },
-];
+const HERO_SLOT_META = [
+  { label: "Slot 1 — Left Tall Box (3:4)", ratioClass: "aspect-[3/4]" },
+  { label: "Slot 2 — Top Right Box (4:3)", ratioClass: "aspect-[4/3]" },
+  { label: "Slot 3 — Bottom Right Box (4:3)", ratioClass: "aspect-[4/3]" },
+] as const;
 
 const SHAPE_OPTIONS: { value: PortfolioFrameShape; label: string }[] = [
   { value: "auto", label: "Adapt Box to Media (Auto)" },
@@ -37,11 +37,25 @@ const SHAPE_OPTIONS: { value: PortfolioFrameShape; label: string }[] = [
 ];
 
 export function PortfolioPanel() {
-  const { data, updatePortfolios } = useSiteData();
+  const { data, updatePortfolios, updateConfig } = useSiteData();
+
+  // Fixed 3 Hero Showcase slots
+  const [heroSlots, setHeroSlots] = useState<[HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot]>(
+    data.config.heroShowcase ?? DEFAULT_SITE_DATA.config.heroShowcase!
+  );
+  const [heroUploadingIdx, setHeroUploadingIdx] = useState<number | null>(null);
+  const [savingHero, setSavingHero] = useState(false);
+
+  useEffect(() => {
+    if (data.config.heroShowcase) {
+      setHeroSlots(data.config.heroShowcase);
+    }
+  }, [data.config.heroShowcase]);
+
+  // Adapting Bento Portfolio item state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>(PORTFOLIO_CATEGORIES[0]);
-  const [placement, setPlacement] = useState<PortfolioPlacement>("both");
   const [frameShape, setFrameShape] = useState<PortfolioFrameShape>("auto");
   const [imageUrl, setImageUrl] = useState("");
   const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
@@ -56,11 +70,54 @@ export function PortfolioPanel() {
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  const handleHeroUpload = async (idx: 0 | 1 | 2, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setHeroUploadingIdx(idx);
+    try {
+      const url = await uploadMediaFile(file, "portfolio");
+      setHeroSlots((prev) => {
+        const next = [...prev] as [HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot];
+        next[idx] = { ...next[idx], imageUrl: url };
+        return next;
+      });
+      toast.success(`Hero Slot ${idx + 1} image uploaded.`);
+    } catch {
+      toast.error("Could not upload hero image.");
+    } finally {
+      setHeroUploadingIdx(null);
+    }
+  };
+
+  const handlePickFromPortfolio = (idx: 0 | 1 | 2, portfolioId: string) => {
+    const picked = data.portfolios.find((p) => p.id === portfolioId);
+    if (!picked) return;
+    setHeroSlots((prev) => {
+      const next = [...prev] as [HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot];
+      next[idx] = { imageUrl: picked.imageUrl, title: picked.title };
+      return next;
+    });
+  };
+
+  const handleSaveHeroSlots = async () => {
+    setSavingHero(true);
+    try {
+      await updateConfig({
+        ...data.config,
+        heroShowcase: heroSlots,
+      });
+      toast.success("Hero Top 3 images saved.");
+    } catch {
+      toast.error("Failed to save Hero images.");
+    } finally {
+      setSavingHero(false);
+    }
+  };
+
   const resetForm = () => {
     setEditingId(null);
     setTitle("");
     setCategory(PORTFOLIO_CATEGORIES[0]);
-    setPlacement("both");
     setFrameShape("auto");
     setImageUrl("");
     setGalleryUrls([]);
@@ -77,7 +134,6 @@ export function PortfolioPanel() {
     setEditingId(item.id);
     setTitle(item.title);
     setCategory(item.category);
-    setPlacement(item.placement ?? (item.isFeatured ? "both" : "portfolio"));
     setFrameShape(item.frameShape ?? "auto");
     setImageUrl(item.imageUrl);
     setGalleryUrls(item.galleryUrls ?? []);
@@ -87,7 +143,7 @@ export function PortfolioPanel() {
     setDescription(item.description);
     setIsFeatured(item.isFeatured);
     setVisible(item.visible);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.getElementById("portfolio-form-card")?.scrollIntoView({ behavior: "smooth" });
   };
 
   const handlePrimaryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -139,7 +195,7 @@ export function PortfolioPanel() {
       const payload = {
         title: title.trim(),
         category,
-        placement,
+        placement: "portfolio" as const,
         frameShape,
         imageUrl: imageUrl.trim(),
         galleryUrls,
@@ -147,7 +203,7 @@ export function PortfolioPanel() {
         material: material.trim(),
         locationArea: locationArea.trim(),
         description: description.trim(),
-        isFeatured: placement === "hero" ? false : isFeatured,
+        isFeatured,
         visible,
       };
 
@@ -192,23 +248,141 @@ export function PortfolioPanel() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold text-foreground">Portfolio & Hero Media Manager</h2>
+        <h2 className="text-2xl font-bold text-foreground">Hero Top 3 & Portfolio Manager</h2>
         <p className="text-sm text-muted-foreground">
-          Upload LED boards, light boards, flex banners, and graphics. Choose whether each upload appears in the Hero section, Portfolio section, or both — with automatic box sizing that adapts to your photo.
+          Set the 3 fixed Hero showcase images independently, and manage your Portfolio gallery with adapting boxes.
         </p>
       </div>
 
+      {/* SECTION 1: FIXED 3-IMAGE HERO SHOWCASE */}
       <Card className="border-border bg-background">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
-            {editingId ? "Edit Showcase Item" : "Upload New Work / Media"}
+            Hero Section — Top 3 Fixed Showcase Images
           </CardTitle>
+          <CardDescription>
+            Choose or upload the 3 images shown in the fixed Hero grid (1 tall left + 2 stacked right).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-5 md:grid-cols-3">
+            {([0, 1, 2] as const).map((idx) => {
+              const slot = heroSlots[idx];
+              const meta = HERO_SLOT_META[idx];
+              return (
+                <div key={idx} className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+                  <p className="text-xs font-semibold text-foreground">{meta.label}</p>
+                  <div className={`w-full overflow-hidden rounded-lg border border-border bg-muted ${meta.ratioClass}`}>
+                    {slot.imageUrl && (
+                      <img src={slot.imageUrl} alt={slot.title} className="h-full w-full object-cover" />
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`hero-pick-${idx}`} className="text-xs">
+                      Pick from Portfolio
+                    </Label>
+                    <select
+                      id={`hero-pick-${idx}`}
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) handlePickFromPortfolio(idx, e.target.value);
+                      }}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                    >
+                      <option value="">Select existing work...</option>
+                      {data.portfolios.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`hero-url-${idx}`} className="text-xs">
+                      Image URL
+                    </Label>
+                    <Input
+                      id={`hero-url-${idx}`}
+                      value={slot.imageUrl}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setHeroSlots((prev) => {
+                          const next = [...prev] as [HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot];
+                          next[idx] = { ...next[idx], imageUrl: val };
+                          return next;
+                        });
+                      }}
+                      className="h-9 text-xs bg-background"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`hero-title-${idx}`} className="text-xs">
+                      Alt Title
+                    </Label>
+                    <Input
+                      id={`hero-title-${idx}`}
+                      value={slot.title}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setHeroSlots((prev) => {
+                          const next = [...prev] as [HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot];
+                          next[idx] = { ...next[idx], title: val };
+                          return next;
+                        });
+                      }}
+                      className="h-9 text-xs bg-background"
+                    />
+                  </div>
+
+                  <label
+                    htmlFor={`hero-file-${idx}`}
+                    className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-input bg-background px-3 text-xs font-medium hover:bg-muted transition-colors"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    <span>{heroUploadingIdx === idx ? "Uploading..." : "Upload Photo"}</span>
+                  </label>
+                  <input
+                    id={`hero-file-${idx}`}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => handleHeroUpload(idx, e)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <Button
+            type="button"
+            onClick={handleSaveHeroSlots}
+            disabled={savingHero || heroUploadingIdx !== null}
+            className="h-10 bg-primary text-primary-foreground"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            <span>{savingHero ? "Saving..." : "Save Hero Top 3 Images"}</span>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* SECTION 2: ADAPTING BENTO PORTFOLIO GALLERY */}
+      <Card id="portfolio-form-card" className="border-border bg-background">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">
+            {editingId ? "Edit Portfolio Item" : "Add to Portfolio Gallery (Adapting Bento Boxes)"}
+          </CardTitle>
+          <CardDescription>
+            Portfolio cards automatically adapt box height to match your uploaded image proportions.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="port-title">Project Title</Label>
                 <Input
@@ -235,22 +409,7 @@ export function PortfolioPanel() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="port-placement">Showcase Placement</Label>
-                <select
-                  id="port-placement"
-                  value={placement}
-                  onChange={(e) => setPlacement(e.target.value as PortfolioPlacement)}
-                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  {PLACEMENT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="port-shape">Box Sizing Mode</Label>
+                <Label htmlFor="port-shape">Portfolio Box Sizing</Label>
                 <select
                   id="port-shape"
                   value={frameShape}
@@ -397,22 +556,20 @@ export function PortfolioPanel() {
             </div>
 
             <div className="flex flex-wrap items-center gap-6 pt-1">
-              {placement !== "hero" && (
-                <div className="flex items-center gap-2">
-                  <Switch id="port-featured" checked={isFeatured} onCheckedChange={setIsFeatured} />
-                  <Label htmlFor="port-featured">Show in Homepage “Our Work”</Label>
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                <Switch id="port-featured" checked={isFeatured} onCheckedChange={setIsFeatured} />
+                <Label htmlFor="port-featured">Feature in Homepage “Our Work”</Label>
+              </div>
               <div className="flex items-center gap-2">
                 <Switch id="port-visible" checked={visible} onCheckedChange={setVisible} />
-                <Label htmlFor="port-visible">Visible on Site</Label>
+                <Label htmlFor="port-visible">Visible on Portfolio</Label>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
               <Button type="submit" disabled={saving || uploading} className="h-10 bg-primary text-primary-foreground">
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{saving ? "Saving..." : editingId ? "Save Changes" : "Add Media"}</span>
+                <span>{saving ? "Saving..." : editingId ? "Save Changes" : "Add to Portfolio"}</span>
               </Button>
               {editingId && (
                 <Button type="button" variant="outline" onClick={resetForm} className="h-10">
@@ -427,11 +584,6 @@ export function PortfolioPanel() {
       <div className="columns-1 sm:columns-2 lg:columns-3 gap-4">
         {data.portfolios.map((item, idx) => {
           const photoTotal = 1 + (item.galleryUrls?.length ?? 0);
-          const itemPlacement: PortfolioPlacement =
-            item.placement ?? (item.isFeatured ? "both" : "portfolio");
-          const placementBadge =
-            PLACEMENT_OPTIONS.find((p) => p.value === itemPlacement)?.badge ?? "Hero + Portfolio";
-
           return (
             <Card
               key={item.id}
@@ -449,7 +601,7 @@ export function PortfolioPanel() {
                 <CardContent className="p-4 space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="secondary">{item.category}</Badge>
-                    <Badge className="bg-primary/15 text-primary border-0">{placementBadge}</Badge>
+                    {item.isFeatured && <Badge className="bg-primary/15 text-primary border-0">Featured</Badge>}
                     <Badge variant="outline" className="capitalize">
                       {item.frameShape === "auto" || !item.frameShape ? "Auto Box" : item.frameShape}
                     </Badge>
@@ -512,7 +664,7 @@ export function PortfolioPanel() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete portfolio item?</AlertDialogTitle>
             <AlertDialogDescription>
-              This item will be removed from both the Hero showcase and the Portfolio page.
+              This item will be removed from the Portfolio gallery.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

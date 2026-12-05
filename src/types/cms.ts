@@ -20,6 +20,11 @@ export interface ContactConfig {
   whatsappPrefill: string;
 }
 
+export interface HeroShowcaseSlot {
+  imageUrl: string;
+  title: string;
+}
+
 export interface SiteConfig {
   brandName: string;
   tagline: string;
@@ -27,6 +32,7 @@ export interface SiteConfig {
   heroTitle: string;
   heroHighlight: string;
   heroDescription: string;
+  heroShowcase?: [HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot];
   aboutStory: string;
   aboutMission: string;
   googleTagId?: string;

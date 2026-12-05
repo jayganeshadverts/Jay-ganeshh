@@ -26,7 +26,10 @@ export function SiteSettingsPanel() {
     e.preventDefault();
     setSaving(true);
     try {
-      await updateConfig(form);
+      await updateConfig({
+        ...form,
+        heroShowcase: data.config.heroShowcase,
+      });
       toast.success("Website content & contact settings saved.");
     } catch {
       toast.error("Failed to save settings.");

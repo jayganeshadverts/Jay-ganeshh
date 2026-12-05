@@ -43,9 +43,16 @@ function writeLocal<T>(key: string, value: T): void {
 }
 
 function mergeConfig(partial?: Partial<SiteConfig>): SiteConfig {
+  const defaultHero = DEFAULT_SITE_DATA.config.heroShowcase!;
+  const partialHero = partial?.heroShowcase;
   return {
     ...DEFAULT_SITE_DATA.config,
     ...partial,
+    heroShowcase: [
+      partialHero?.[0]?.imageUrl ? partialHero[0] : defaultHero[0],
+      partialHero?.[1]?.imageUrl ? partialHero[1] : defaultHero[1],
+      partialHero?.[2]?.imageUrl ? partialHero[2] : defaultHero[2],
+    ],
     promoBanner: {
       ...DEFAULT_SITE_DATA.config.promoBanner,
       ...(partial?.promoBanner ?? {}),

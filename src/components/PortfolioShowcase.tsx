@@ -31,10 +31,7 @@ export const PortfolioShowcase = ({
   const [activeItem, setActiveItem] = useState<PortfolioItem | null>(null);
 
   const visibleItems = useMemo(
-    () =>
-      data.portfolios.filter(
-        (item) => item.visible && item.placement !== "hero"
-      ),
+    () => data.portfolios.filter((item) => item.visible),
     [data.portfolios]
   );
 
