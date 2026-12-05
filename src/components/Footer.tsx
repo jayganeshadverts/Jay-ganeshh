@@ -1,65 +1,159 @@
-import { Facebook, Instagram, Mail, Phone, MapPin } from "lucide-react";
+import { Facebook, Instagram, Lock, Mail } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { WhatsAppIcon } from "./WhatsAppIcon";
+import { useSiteData } from "@/context/SiteDataContext";
+import { buildWhatsAppUrl } from "@/lib/contactHelpers";
+import brandLogo from "@/assets/brand-logo.png";
 
 export const Footer = () => {
+  const { t } = useTranslation();
+  const { data } = useSiteData();
+  const { config, services } = data;
+  const { contact } = config;
+
+  const visibleServices = services.filter((s) => s.visible).slice(0, 6);
+  const year = new Date().getFullYear();
+
   return (
-    <footer className="bg-muted/30 border-t border-border py-12">
-      <div className="container mx-auto px-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
-          <div>
-            <h3 className="text-xl font-bold mb-4 text-primary">Jai Ganesha Advertising</h3>
-            <p className="text-muted-foreground mb-4">
-              Your trusted partner for high-quality printing and advertising solutions. Bringing ideas to life with precision and creativity.
+    <footer className="border-t border-border bg-background py-14">
+      <div className="container mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          <div className="space-y-3">
+            <Link to="/" className="inline-block">
+              <img
+                src={brandLogo}
+                alt={config.brandName}
+                className="h-12 w-auto object-contain"
+                loading="lazy"
+                decoding="async"
+              />
+            </Link>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {config.tagline}. {contact.address}.
             </p>
-            <div className="flex space-x-4">
-              <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
-                <Facebook className="h-5 w-5" />
-              </a>
-              <a href="https://www.instagram.com/jayganeshadvertising1717" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
-                <Instagram className="h-5 w-5" />
-              </a>
-            </div>
+            {contact.hours && (
+              <p className="text-xs text-muted-foreground">{contact.hours}</p>
+            )}
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4 text-foreground">Quick Links</h4>
-            <ul className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground mb-4">
+              {t("footer.services_col")}
+            </h3>
+            <ul className="space-y-2.5 text-sm text-muted-foreground">
+              {visibleServices.map((svc) => (
+                <li key={svc.id}>
+                  <Link
+                    to="/services"
+                    className="hover:text-primary transition-colors"
+                  >
+                    {svc.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-foreground mb-4">
+              {t("footer.company_col")}
+            </h3>
+            <ul className="space-y-2.5 text-sm text-muted-foreground">
               <li>
-                <Link to="/" className="text-muted-foreground hover:text-primary transition-colors">Home</Link>
+                <Link to="/" className="hover:text-primary transition-colors">
+                  {t("nav.home")}
+                </Link>
               </li>
               <li>
-                <Link to="/about" className="text-muted-foreground hover:text-primary transition-colors">About Us</Link>
+                <Link to="/about" className="hover:text-primary transition-colors">
+                  {t("nav.about")}
+                </Link>
               </li>
               <li>
-                <Link to="/services" className="text-muted-foreground hover:text-primary transition-colors">Services</Link>
+                <Link to="/services" className="hover:text-primary transition-colors">
+                  {t("nav.services")}
+                </Link>
               </li>
               <li>
-                <Link to="/contact" className="text-muted-foreground hover:text-primary transition-colors">Contact</Link>
+                <Link to="/portfolio" className="hover:text-primary transition-colors">
+                  {t("nav.portfolio")}
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="hover:text-primary transition-colors">
+                  {t("nav.contact")}
+                </Link>
               </li>
             </ul>
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4 text-foreground">Contact Info</h4>
-            <ul className="space-y-3">
-              <li className="flex items-start space-x-3 text-muted-foreground">
-                <Phone className="h-5 w-5 mt-0.5 text-primary" />
-                <span>+91-8009141717 | 9325386214</span>
+            <h3 className="text-sm font-semibold text-foreground mb-4">
+              {t("footer.connect_col")}
+            </h3>
+            <ul className="space-y-2.5 text-sm text-muted-foreground">
+              <li>
+                <a
+                  href={buildWhatsAppUrl(contact.whatsapp, contact.whatsappPrefill)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 hover:text-primary transition-colors"
+                >
+                  <WhatsAppIcon className="h-4 w-4" />
+                  <span>{t("nav.whatsapp")}</span>
+                </a>
               </li>
-              <li className="flex items-start space-x-3 text-muted-foreground">
-                <Mail className="h-5 w-5 mt-0.5 text-primary" />
-                <span>jayganeshadvertising1717@gmail.com</span>
-              </li>
-              <li className="flex items-start space-x-3 text-muted-foreground">
-                <MapPin className="h-5 w-5 mt-0.5 text-primary" />
-                <span>Shop No.3, Krishna Colony, Parshavnath Nagar, Kothrud, Pune - 38</span>
+              {contact.instagramUrl && (
+                <li>
+                  <a
+                    href={contact.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 hover:text-primary transition-colors"
+                  >
+                    <Instagram className="h-4 w-4" aria-hidden="true" />
+                    <span>Instagram</span>
+                  </a>
+                </li>
+              )}
+              {contact.facebookUrl && (
+                <li>
+                  <a
+                    href={contact.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 hover:text-primary transition-colors"
+                  >
+                    <Facebook className="h-4 w-4" aria-hidden="true" />
+                    <span>Facebook</span>
+                  </a>
+                </li>
+              )}
+              <li>
+                <a
+                  href={`mailto:${contact.email}`}
+                  className="inline-flex items-center gap-2 hover:text-primary transition-colors break-all"
+                >
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{contact.email}</span>
+                </a>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="border-t border-border pt-8 text-center text-muted-foreground">
-          <p>© 2025 Jai Ganesha Advertising. All rights reserved.</p>
+        <div className="mt-12 border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
+          <p>
+            © {year} {config.brandName}. {t("footer.rights")}
+          </p>
+          <Link
+            to="/admin"
+            className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t("footer.staff_admin")}</span>
+          </Link>
         </div>
       </div>
     </footer>

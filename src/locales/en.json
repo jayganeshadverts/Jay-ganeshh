@@ -1,21 +1,111 @@
 {
-    "welcome": "Welcome to Jai Ganesha Advertising",
-    "tagline": "Your Trusted Advertising Partner",
-    "contact_us": "Contact Us",
-    "services": "Services",
-    "about_us": "About Us",
-    "portfolio": "Portfolio",
+  "nav": {
     "home": "Home",
-    "hero_desc": "Bringing your ideas to life with precision and creativity. From flex & vinyl printing to social media designs and invitation cards, we ensure excellence in every project.",
-    "why_choose_us": "Why Choose Us",
-    "cutting_edge": "Cutting-edge technology",
-    "cutting_edge_desc": "We use the latest printing technology to ensure precision, durability, and high-quality results for every project.",
-    "superior_quality": "Superior print quality",
-    "superior_quality_desc": "Experience vibrant colors, sharp details, and premium finishes that make your prints stand out.",
-    "timely_delivery": "Timely delivery",
-    "timely_delivery_desc": "Our efficient process ensures that your orders are completed and delivered on time, every time.",
-    "customized_solutions": "Customized solutions",
-    "customized_solutions_desc": "From design to printing, we offer tailored solutions that meet your unique branding and promotional needs.",
-    "economical_pricing": "Economical pricing",
-    "economical_pricing_desc": "Get top-quality printing at budget-friendly rates, ensuring great value without compromising on quality."
+    "about": "About",
+    "services": "Services",
+    "portfolio": "Portfolio",
+    "contact": "Contact",
+    "our_portfolio": "Our Portfolio",
+    "whatsapp": "WhatsApp",
+    "admin": "Admin"
+  },
+  "hero": {
+    "cta_whatsapp": "Chat on WhatsApp",
+    "cta_portfolio": "View Portfolio"
+  },
+  "clients": {
+    "badge": "Our Clients",
+    "heading": "Trusted by Leading Organizations"
+  },
+  "work": {
+    "badge": "Our Work",
+    "heading": "Recent Flex Printing, Banners & Creatives",
+    "subheading": "A creative showcase of quality advertising and flex printing delivered in Pune.",
+    "view_all": "View All Work",
+    "all_categories": "All",
+    "empty": "Portfolio items are currently being updated."
+  },
+  "services_sec": {
+    "badge": "Our Services",
+    "heading": "Printing, Signage & Design Solutions",
+    "subheading": "Complete print production and graphic design under one roof in Kothrud, Pune.",
+    "get_quote": "Get a Quote",
+    "view_all": "Explore All Services"
+  },
+  "why": {
+    "heading": "Why Pune Businesses Choose Us",
+    "subheading": "Dependable turnaround, calibrated color output, and direct support on WhatsApp.",
+    "items": {
+      "turnaround": {
+        "title": "Quick Turnaround",
+        "desc": "Urgent shop banners and event prints processed cleanly without sacrificing finish."
+      },
+      "quality": {
+        "title": "Sharp Color Output",
+        "desc": "High-DPI large-format printing with weather-resistant inks and crisp typography."
+      },
+      "delivery": {
+        "title": "On-Schedule Delivery",
+        "desc": "Clear proof approvals and dependable delivery timelines for events and launches."
+      },
+      "custom": {
+        "title": "Custom Design Studio",
+        "desc": "In-house Marathi, Hindi, and English layout design for invites, boards, and creatives."
+      },
+      "pricing": {
+        "title": "Transparent Pricing",
+        "desc": "Honest per-sq-ft and bulk printing rates tailored for local shops and mandals."
+      },
+      "support": {
+        "title": "Direct WhatsApp Support",
+        "desc": "Share artwork, review proofs, and confirm print specs straight with our team."
+      }
+    }
+  },
+  "reviews": {
+    "badge": "Customer Reviews",
+    "heading": "What Customers Say About Us",
+    "empty_title": "Verified Customer Reviews Coming Soon",
+    "empty_desc": "We are adding verified client reviews from our Kothrud studio. Worked with us recently? Reach out on WhatsApp or via the inquiry form below."
+  },
+  "contact_sec": {
+    "badge": "Get in Touch",
+    "heading": "Visit Our Kothrud Studio or Request a Quote",
+    "connect_title": "Let's Connect",
+    "connect_desc": "Share your banner dimensions, LED board requirement, or card quantity and we will reply promptly.",
+    "email": "Email",
+    "whatsapp": "WhatsApp",
+    "phone": "Phone",
+    "instagram": "Instagram",
+    "address": "Studio Address",
+    "hours": "Working Hours",
+    "open_maps": "Open in Google Maps",
+    "form": {
+      "name": "Full Name",
+      "name_ph": "Your full name",
+      "phone": "Phone / WhatsApp Number",
+      "phone_ph": "+91 98XXXXXXXX",
+      "email": "Email (optional)",
+      "email_ph": "you@example.com",
+      "service": "Service Needed",
+      "message": "Project Details (size, quantity, deadline)",
+      "message_ph": "e.g., 10x4 ft star flex banner needed by Friday...",
+      "submit": "Send Inquiry",
+      "submitting": "Sending...",
+      "success": "Inquiry saved! You can also continue directly on WhatsApp.",
+      "send_whatsapp": "Send on WhatsApp Now"
+    }
+  },
+  "about": {
+    "story_title": "Our Story",
+    "mission_title": "Our Mission",
+    "pillars_title": "What We Specialize In"
+  },
+  "footer": {
+    "services_col": "Services",
+    "company_col": "Quick Links",
+    "connect_col": "Connect",
+    "rights": "All rights reserved.",
+    "staff_admin": "Staff Dashboard"
+  }
 }

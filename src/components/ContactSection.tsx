@@ -1,0 +1,382 @@
+import { useEffect, useState } from "react";
+import { Clock, ExternalLink, Instagram, Mail, MapPin, Phone, Send } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { WhatsAppIcon } from "./WhatsAppIcon";
+import { useSiteData } from "@/context/SiteDataContext";
+import { createInquiry } from "@/lib/cmsStore";
+import { buildTelHref, buildWhatsAppUrl } from "@/lib/contactHelpers";
+
+export const ContactSection = () => {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const { data, trackEvent } = useSiteData();
+  const { contact } = data.config;
+  const serviceOptions = data.services.filter((s) => s.visible).map((s) => s.title);
+
+  const preselectedService = searchParams.get("service") || serviceOptions[0] || "Flex & Vinyl Printing";
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [service, setService] = useState(preselectedService);
+  const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [lastSubmittedText, setLastSubmittedText] = useState<string | null>(null);
+
+  useEffect(() => {
+    const paramService = searchParams.get("service");
+    if (paramService) setService(paramService);
+  }, [searchParams]);
+
+  const validate = () => {
+    const nextErrors: Record<string, string> = {};
+    if (name.trim().length < 2) nextErrors.name = "Please enter your name.";
+    if (phone.replace(/[^\d]/g, "").length < 10) nextErrors.phone = "Please enter a valid 10-digit phone or WhatsApp number.";
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = "Please enter a valid email address.";
+    }
+    if (message.trim().length < 8) nextErrors.message = "Please add a short note about size, quantity, or timeline.";
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    setSubmitting(true);
+    try {
+      await createInquiry({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        service,
+        message: message.trim(),
+      });
+      trackEvent("quote_submit", location.pathname, service);
+
+      const waSummary = `Hello, I am ${name.trim()} (${phone.trim()}). Service: ${service}. Details: ${message.trim()}`;
+      setLastSubmittedText(waSummary);
+      toast.success(t("contact_sec.form.success"));
+      setName("");
+      setPhone("");
+      setEmail("");
+      setMessage("");
+      setErrors({});
+    } catch {
+      toast.error("Could not save inquiry right now. Please message us directly on WhatsApp.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const whatsappUrl = buildWhatsAppUrl(contact.whatsapp, contact.whatsappPrefill);
+
+  return (
+    <section
+      id="contact"
+      aria-labelledby="contact-heading"
+      className="py-16 md:py-20 bg-primary/5 border-t border-border"
+    >
+      <div className="container mx-auto">
+        <div className="mb-10 max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-2">
+            {t("contact_sec.badge")}
+          </p>
+          <h2 id="contact-heading" className="text-3xl md:text-4xl font-bold text-foreground">
+            {t("contact_sec.heading")}
+          </h2>
+        </div>
+
+        <div className="grid gap-8 lg:grid-cols-2 items-start">
+          <Card className="border-border bg-background">
+            <CardContent className="p-6 sm:p-8 space-y-6">
+              <div>
+                <h3 className="text-xl font-semibold text-foreground mb-1.5">
+                  {t("contact_sec.connect_title")}
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {t("contact_sec.connect_desc")}
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <a
+                  href={`mailto:${contact.email}`}
+                  onClick={() => trackEvent("email_click", location.pathname, contact.email)}
+                  className="flex items-start gap-3.5 rounded-lg p-3 transition-colors hover:bg-muted"
+                >
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <Mail className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground">{t("contact_sec.email")}</p>
+                    <p className="text-sm font-medium text-foreground break-all">{contact.email}</p>
+                  </div>
+                </a>
+
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent("whatsapp_click", location.pathname, "Contact Card WhatsApp")}
+                  className="flex items-start gap-3.5 rounded-lg p-3 transition-colors hover:bg-muted"
+                >
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <WhatsAppIcon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground">{t("contact_sec.whatsapp")}</p>
+                    <p className="text-sm font-medium text-foreground tabular-nums">{contact.whatsapp}</p>
+                  </div>
+                </a>
+
+                {contact.secondaryPhone && (
+                  <a
+                    href={buildTelHref(contact.secondaryPhone)}
+                    onClick={() => trackEvent("phone_click", location.pathname, contact.secondaryPhone)}
+                    className="flex items-start gap-3.5 rounded-lg p-3 transition-colors hover:bg-muted"
+                  >
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <Phone className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-muted-foreground">{t("contact_sec.phone")}</p>
+                      <p className="text-sm font-medium text-foreground tabular-nums">
+                        {contact.whatsapp} / {contact.secondaryPhone}
+                      </p>
+                    </div>
+                  </a>
+                )}
+
+                {contact.instagramUrl && (
+                  <a
+                    href={contact.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start gap-3.5 rounded-lg p-3 transition-colors hover:bg-muted"
+                  >
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <Instagram className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-muted-foreground">{t("contact_sec.instagram")}</p>
+                      <p className="text-sm font-medium text-foreground break-all">
+                        {contact.instagramHandle}
+                      </p>
+                    </div>
+                  </a>
+                )}
+
+                <div className="flex items-start gap-3.5 rounded-lg p-3">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <MapPin className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground">{t("contact_sec.address")}</p>
+                    <p className="text-sm font-medium text-foreground leading-relaxed">{contact.address}</p>
+                    {contact.mapsUrl && (
+                      <a
+                        href={contact.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>{t("contact_sec.open_maps")}</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {contact.hours && (
+                  <div className="flex items-start gap-3.5 rounded-lg p-3">
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <Clock className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-muted-foreground">{t("contact_sec.hours")}</p>
+                      <p className="text-sm font-medium text-foreground">{contact.hours}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border bg-background">
+            <CardContent className="p-6 sm:p-8">
+              <form onSubmit={handleSubmit} noValidate className="space-y-5" aria-labelledby="contact-heading">
+                <div className="space-y-1.5">
+                  <Label htmlFor="quote-name">
+                    {t("contact_sec.form.name")} <span aria-hidden="true" className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="quote-name"
+                    name="name"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    placeholder={t("contact_sec.form.name_ph")}
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
+                    }}
+                    aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? "err-name" : undefined}
+                    className="h-12 text-base"
+                  />
+                  {errors.name && (
+                    <p id="err-name" className="text-xs font-medium text-destructive" role="alert">
+                      {errors.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quote-phone">
+                      {t("contact_sec.form.phone")} <span aria-hidden="true" className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="quote-phone"
+                      name="phone"
+                      type="tel"
+                      inputMode="tel"
+                      required
+                      autoComplete="tel"
+                      placeholder={t("contact_sec.form.phone_ph")}
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
+                      }}
+                      aria-invalid={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? "err-phone" : undefined}
+                      className="h-12 text-base"
+                    />
+                    {errors.phone && (
+                      <p id="err-phone" className="text-xs font-medium text-destructive" role="alert">
+                        {errors.phone}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quote-email">{t("contact_sec.form.email")}</Label>
+                    <Input
+                      id="quote-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder={t("contact_sec.form.email_ph")}
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
+                      }}
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? "err-email" : undefined}
+                      className="h-12 text-base"
+                    />
+                    {errors.email && (
+                      <p id="err-email" className="text-xs font-medium text-destructive" role="alert">
+                        {errors.email}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="quote-service">{t("contact_sec.form.service")}</Label>
+                  <select
+                    id="quote-service"
+                    name="service"
+                    value={service}
+                    onChange={(e) => setService(e.target.value)}
+                    className="flex h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {serviceOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                    <option value="Other Custom Printing">Other Custom Printing</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="quote-message">
+                    {t("contact_sec.form.message")} <span aria-hidden="true" className="text-destructive">*</span>
+                  </Label>
+                  <Textarea
+                    id="quote-message"
+                    name="message"
+                    required
+                    rows={4}
+                    placeholder={t("contact_sec.form.message_ph")}
+                    value={message}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (errors.message) setErrors((prev) => ({ ...prev, message: "" }));
+                    }}
+                    aria-invalid={Boolean(errors.message)}
+                    aria-describedby={errors.message ? "err-message" : undefined}
+                    className="text-base"
+                  />
+                  {errors.message && (
+                    <p id="err-message" className="text-xs font-medium text-destructive" role="alert">
+                      {errors.message}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <span>{submitting ? t("contact_sec.form.submitting") : t("contact_sec.form.submit")}</span>
+                </Button>
+
+                {lastSubmittedText && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <p className="text-sm text-foreground">{t("contact_sec.form.success")}</p>
+                    <Button asChild size="sm" className="shrink-0 bg-primary text-primary-foreground">
+                      <a
+                        href={buildWhatsAppUrl(contact.whatsapp, lastSubmittedText)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackEvent("whatsapp_click", location.pathname, "Post-Form WhatsApp")}
+                      >
+                        <WhatsAppIcon className="h-4 w-4" />
+                        <span>{t("contact_sec.form.send_whatsapp")}</span>
+                      </a>
+                    </Button>
+                  </div>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </section>
+  );
+};
