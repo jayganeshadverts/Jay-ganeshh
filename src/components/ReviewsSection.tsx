@@ -28,10 +28,10 @@ export const ReviewsSection = () => {
         </div>
 
         {visibleReviews.length === 0 ? (
-          <Card className="border-border bg-muted/40">
+          <Card className="rounded-2xl bg-muted/40 shadow-lux-sm">
             <CardContent className="p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="flex items-start gap-4 max-w-2xl">
-                <div className="h-12 w-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <div className="h-12 w-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   <MessageSquareQuote className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <div>
@@ -43,7 +43,7 @@ export const ReviewsSection = () => {
                   </p>
                 </div>
               </div>
-              <Button variant="outline" asChild className="h-11 shrink-0 w-fit">
+              <Button variant="outline" asChild className="h-11 shrink-0 w-fit shadow-lux-sm lux-btn-pop">
                 <Link to="/contact">{t("contact_sec.badge")}</Link>
               </Button>
             </CardContent>
@@ -51,7 +51,10 @@ export const ReviewsSection = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {visibleReviews.map((review) => (
-              <Card key={review.id} className="border-border bg-background flex flex-col justify-between">
+              <Card
+                key={review.id}
+                className="rounded-2xl bg-background flex flex-col justify-between shadow-lux-md lux-card-interactive"
+              >
                 <CardContent className="p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>

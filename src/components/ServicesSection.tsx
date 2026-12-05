@@ -43,10 +43,13 @@ export const ServicesSection = ({
               </p>
             </div>
             {featuredOnly && (
-              <Button variant="outline" asChild className="h-11 shrink-0 w-fit">
+              <Button variant="outline" asChild className="group h-11 shrink-0 w-fit shadow-lux-sm lux-btn-pop">
                 <Link to="/services">
                   <span>{t("services_sec.view_all")}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </Link>
               </Button>
             )}
@@ -59,12 +62,12 @@ export const ServicesSection = ({
             return (
               <Card
                 key={service.id}
-                className="flex flex-col justify-between border-border bg-background transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-sm"
+                className="group flex flex-col justify-between rounded-2xl bg-background shadow-lux-md lux-card-interactive"
               >
                 <div>
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 transition-all duration-200 group-hover:bg-primary group-hover:text-primary-foreground group-hover:scale-105">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </div>
                       {service.seasonalTag && (
@@ -95,10 +98,13 @@ export const ServicesSection = ({
                 </div>
 
                 <div className="px-6 pb-6 pt-2">
-                  <Button variant="outline" asChild className="w-full h-10">
+                  <Button variant="outline" asChild className="w-full h-10 shadow-lux-sm lux-btn-pop group/btn">
                     <Link to={`/contact?service=${encodeURIComponent(service.title)}`}>
                       <span>{t("services_sec.get_quote")}</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <ArrowRight
+                        className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-1"
+                        aria-hidden="true"
+                      />
                     </Link>
                   </Button>
                 </div>

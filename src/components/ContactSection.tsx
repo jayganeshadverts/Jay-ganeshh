@@ -98,7 +98,7 @@ export const ContactSection = () => {
         </div>
 
         <div className="grid gap-8 lg:grid-cols-2 items-start">
-          <Card className="border-border bg-background">
+          <Card className="rounded-2xl bg-background shadow-lux-md">
             <CardContent className="p-6 sm:p-8 space-y-6">
               <div>
                 <h3 className="text-xl font-semibold text-foreground mb-1.5">
@@ -213,7 +213,7 @@ export const ContactSection = () => {
             </CardContent>
           </Card>
 
-          <Card className="border-border bg-background">
+          <Card className="rounded-2xl bg-background shadow-lux-md">
             <CardContent className="p-6 sm:p-8">
               <form onSubmit={handleSubmit} noValidate className="space-y-5" aria-labelledby="contact-heading">
                 <div className="space-y-1.5">
@@ -346,7 +346,7 @@ export const ContactSection = () => {
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90"
+                  className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90 shadow-lux-sm lux-btn-pop"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span>{submitting ? t("contact_sec.form.submitting") : t("contact_sec.form.submit")}</span>

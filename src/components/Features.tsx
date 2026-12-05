@@ -30,8 +30,11 @@ export const Features = () => {
           {features.map((item) => {
             const Icon = item.icon;
             return (
-              <Card key={item.key} className="p-6 border-border bg-background">
-                <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-4">
+              <Card
+                key={item.key}
+                className="group p-6 rounded-2xl bg-background shadow-lux-sm lux-card-interactive"
+              >
+                <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4 transition-all duration-200 group-hover:bg-primary group-hover:text-primary-foreground group-hover:scale-105">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h3 className="text-lg font-semibold text-foreground mb-2">

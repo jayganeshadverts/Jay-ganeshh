@@ -29,11 +29,11 @@ const About = () => {
                 {config.aboutStory}
               </p>
             </div>
-            <div className="overflow-hidden rounded-xl border border-border bg-muted aspect-[16/10]">
+            <div className="overflow-hidden rounded-2xl bg-muted aspect-[16/10] shadow-lux-lg">
               <img
                 src={heroPrintingImg}
                 alt="Large-format digital printing machine in action"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover img-frame-outline rounded-2xl"
                 loading="eager"
                 decoding="async"
               />
@@ -43,7 +43,7 @@ const About = () => {
 
         <section className="py-14 md:py-18 bg-background">
           <div className="container mx-auto grid gap-6 md:grid-cols-2">
-            <Card className="border-border bg-background">
+            <Card className="rounded-2xl bg-background shadow-lux-md lux-card-interactive">
               <CardContent className="p-6 sm:p-8">
                 <h2 className="text-2xl font-bold text-foreground mb-3">
                   {t("about.story_title")}
@@ -51,7 +51,7 @@ const About = () => {
                 <p className="text-muted-foreground leading-relaxed">{config.aboutStory}</p>
               </CardContent>
             </Card>
-            <Card className="border-border bg-background">
+            <Card className="rounded-2xl bg-background shadow-lux-md lux-card-interactive">
               <CardContent className="p-6 sm:p-8">
                 <h2 className="text-2xl font-bold text-foreground mb-3">
                   {t("about.mission_title")}

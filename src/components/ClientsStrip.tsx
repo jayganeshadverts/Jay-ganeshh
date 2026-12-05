@@ -11,10 +11,10 @@ export const ClientsStrip = () => {
   return (
     <section
       aria-labelledby="clients-heading"
-      className="border-y border-border bg-muted/40 py-12 md:py-16"
+      className="border-y border-border bg-muted/40 py-14 md:py-16"
     >
       <div className="container mx-auto">
-        <div className="text-center mb-8 md:mb-10">
+        <div className="text-center mb-10">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-2">
             {t("clients.badge")}
           </p>
@@ -23,17 +23,17 @@ export const ClientsStrip = () => {
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
           {visibleClients.map((client) => (
             <div
               key={client.id}
-              className="flex flex-col items-center justify-center rounded-xl border border-border bg-background p-5 text-center transition-transform duration-200 hover:-translate-y-0.5"
+              className="group flex flex-col items-center justify-center rounded-xl bg-background p-5 text-center shadow-lux-sm lux-card-interactive"
             >
               <div className="h-14 w-full flex items-center justify-center mb-3">
                 <img
                   src={client.logoUrl}
                   alt={`${client.name} logo`}
-                  className="max-h-12 max-w-[130px] w-auto object-contain"
+                  className="max-h-12 max-w-[130px] w-auto object-contain opacity-85 transition-all duration-200 group-hover:opacity-100 group-hover:scale-105"
                   loading="lazy"
                   decoding="async"
                 />

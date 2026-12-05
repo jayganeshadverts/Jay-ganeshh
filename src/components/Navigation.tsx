@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Menu, ArrowUpRight } from "lucide-react";
@@ -15,6 +15,14 @@ export const Navigation = () => {
   const location = useLocation();
   const { data, trackEvent } = useSiteData();
   const [isOpen, setIsOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const { promoBanner, contact, brandName } = data.config;
 
@@ -57,7 +65,11 @@ export const Navigation = () => {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+      <header
+        className={`sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md transition-shadow duration-200 ${
+          scrolled ? "border-border/80 shadow-lux-sm" : "border-border"
+        }`}
+      >
         <div className="container mx-auto flex h-16 md:h-20 items-center justify-between gap-4">
           <Link
             to="/"
@@ -95,12 +107,12 @@ export const Navigation = () => {
 
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <LanguageSelector />
-            <Button variant="outline" asChild className="h-10 px-4">
+            <Button variant="outline" asChild className="h-10 px-4 lux-btn-pop shadow-lux-sm">
               <Link to="/portfolio">{t("nav.our_portfolio")}</Link>
             </Button>
             <Button
               asChild
-              className="h-10 px-4 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+              className="h-10 px-4 bg-primary text-primary-foreground hover:bg-primary/90 shadow-lux-sm lux-btn-pop"
             >
               <a
                 href={whatsappUrl}
@@ -128,7 +140,7 @@ export const Navigation = () => {
                   <Menu className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-[82dvw] max-w-sm">
+              <SheetContent side="right" className="w-[82dvw] max-w-sm overscroll-contain">
                 <SheetHeader className="text-left pb-4 border-b border-border">
                   <SheetTitle className="text-base font-semibold">{brandName}</SheetTitle>
                 </SheetHeader>

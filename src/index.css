@@ -53,6 +53,10 @@
     text-wrap: pretty;
   }
 
+  button, a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
   }
@@ -62,13 +66,107 @@
   .skip-link {
     @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-background;
   }
+
+  /* Layered neutral elevation tokens (border kept transparent for forced-colors accessibility) */
+  .shadow-lux-sm {
+    border: 1px solid transparent;
+    box-shadow:
+      0px 2px 3px -1px rgba(0, 0, 0, 0.08),
+      0px 1px 0px 0px rgba(25, 28, 33, 0.02),
+      0px 0px 0px 1px rgba(25, 28, 33, 0.07);
+  }
+
+  .shadow-lux-md {
+    border: 1px solid transparent;
+    box-shadow:
+      0px 0px 0px 1px rgba(0, 0, 0, 0.06),
+      0px 1px 1px -0.5px rgba(0, 0, 0, 0.06),
+      0px 3px 3px -1.5px rgba(0, 0, 0, 0.06),
+      0px 6px 6px -3px rgba(0, 0, 0, 0.06),
+      0px 12px 12px -6px rgba(0, 0, 0, 0.05),
+      0px 24px 24px -12px rgba(0, 0, 0, 0.05);
+  }
+
+  .shadow-lux-lg {
+    border: 1px solid transparent;
+    box-shadow:
+      0 2.8px 2.2px rgba(0, 0, 0, 0.03),
+      0 6.7px 5.3px rgba(0, 0, 0, 0.045),
+      0 12.5px 10px rgba(0, 0, 0, 0.055),
+      0 22.3px 17.9px rgba(0, 0, 0, 0.068),
+      0 41.8px 33.4px rgba(0, 0, 0, 0.08),
+      0 64px 56px rgba(0, 0, 0, 0.1);
+  }
+
+  .img-frame-outline {
+    outline: 1px solid oklch(0 0 0 / 0.08);
+    outline-offset: -1px;
+  }
+
+  .lux-card-interactive {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease-out;
+  }
+
+  .lux-btn-pop {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease-out, background-color 160ms ease-out;
+  }
+
+  .lux-btn-pop:active {
+    transform: scale(0.975);
+  }
+
+  .lux-enter {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+@media (hover: hover) {
+  .lux-card-interactive:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 2.8px 2.2px rgba(0, 0, 0, 0.03),
+      0 6.7px 5.3px rgba(0, 0, 0, 0.045),
+      0 12.5px 10px rgba(0, 0, 0, 0.055),
+      0 22.3px 17.9px rgba(0, 0, 0, 0.068),
+      0 41.8px 33.4px rgba(0, 0, 0, 0.08),
+      0 54px 48px rgba(0, 0, 0, 0.095);
+  }
+
+  .lux-btn-pop:hover {
+    transform: translateY(-1.5px);
+  }
+
+  .lux-btn-pop:active {
+    transform: scale(0.975);
+  }
+}
+
+@keyframes lux-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lux-enter {
+    animation: lux-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .lux-delay-1 {
+    animation-delay: 70ms;
+  }
+  .lux-delay-2 {
+    animation-delay: 140ms;
+  }
+  .lux-delay-3 {
+    animation-delay: 210ms;
+  }
+  .lux-delay-4 {
+    animation-delay: 280ms;
   }
 }

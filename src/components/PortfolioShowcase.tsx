@@ -64,10 +64,13 @@ export const PortfolioShowcase = ({
               </p>
             </div>
             {featuredOnly && (
-              <Button variant="outline" asChild className="h-11 shrink-0 w-fit">
+              <Button variant="outline" asChild className="group h-11 shrink-0 w-fit shadow-lux-sm lux-btn-pop">
                 <Link to="/portfolio">
                   <span>{t("work.view_all")}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </Link>
               </Button>
             )}
@@ -85,10 +88,10 @@ export const PortfolioShowcase = ({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`h-10 rounded-full px-4 text-sm font-medium transition-colors border ${
+                  className={`h-10 rounded-full px-4 text-sm font-medium transition-all lux-btn-pop ${
                     isSelected
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background text-foreground border-border hover:bg-muted"
+                      ? "bg-primary text-primary-foreground shadow-lux-sm"
+                      : "bg-background text-foreground shadow-lux-sm hover:bg-muted"
                   }`}
                 >
                   {cat === "All" ? t("work.all_categories") : cat}
@@ -110,16 +113,16 @@ export const PortfolioShowcase = ({
                 type="button"
                 onClick={() => openLightbox(item)}
                 aria-label={`View ${item.title}`}
-                className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-border bg-muted text-left transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-primary"
+                className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-muted text-left shadow-lux-md lux-card-interactive focus-visible:outline-primary"
               >
                 <img
                   src={item.imageUrl}
                   alt={item.title}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.04]"
                   loading="lazy"
                   decoding="async"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-5">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-5">
                   <div className="flex items-end justify-between gap-3">
                     <div>
                       <Badge className="mb-1.5 bg-primary text-primary-foreground border-0">
@@ -127,7 +130,7 @@ export const PortfolioShowcase = ({
                       </Badge>
                       <p className="text-base font-semibold text-white leading-snug">{item.title}</p>
                     </div>
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-transform duration-200 group-hover:scale-105">
                       <Maximize2 className="h-4 w-4" aria-hidden="true" />
                     </span>
                   </div>
@@ -139,7 +142,7 @@ export const PortfolioShowcase = ({
       </div>
 
       <Dialog open={Boolean(activeItem)} onOpenChange={(open) => !open && setActiveItem(null)}>
-        <DialogContent className="max-w-3xl p-4 sm:p-6">
+        <DialogContent className="max-w-3xl p-4 sm:p-6 shadow-lux-lg overscroll-contain">
           {activeItem && (
             <>
               <DialogHeader className="text-left">
