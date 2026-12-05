@@ -10,7 +10,7 @@ const Portfolio = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <Navigation />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <section className="pt-12 pb-4 md:pt-14 bg-background">
           <div className="container mx-auto max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-2">

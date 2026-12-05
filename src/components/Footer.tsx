@@ -16,7 +16,7 @@ export const Footer = () => {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border bg-background py-14">
+    <footer className="border-t border-border bg-background pt-14 pb-24 sm:py-14">
       <div className="container mx-auto">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="space-y-3">

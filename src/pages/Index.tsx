@@ -12,7 +12,7 @@ const Index = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <Navigation />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <Hero />
         <ClientsStrip />
         <PortfolioShowcase featuredOnly showHeader />

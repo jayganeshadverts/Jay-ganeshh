@@ -15,7 +15,7 @@ const About = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <Navigation />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <section className="py-12 md:py-16 border-b border-border bg-muted/30">
           <div className="container mx-auto grid gap-8 lg:grid-cols-2 items-center">
             <div>

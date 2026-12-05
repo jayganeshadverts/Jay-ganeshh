@@ -66,7 +66,7 @@ export const Navigation = () => {
       )}
 
       <header
-        className={`sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md transition-shadow duration-200 ${
+        className={`site-header-transition sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md transition-shadow duration-200 ${
           scrolled ? "border-border/80 shadow-lux-sm" : "border-border"
         }`}
       >

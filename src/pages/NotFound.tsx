@@ -14,7 +14,7 @@ const NotFound = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <Navigation />
-      <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-20">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none flex items-center justify-center px-4 py-20">
         <div className="text-center max-w-md space-y-4">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">404</p>
           <h1 className="text-3xl font-bold text-foreground">Page not found</h1>
