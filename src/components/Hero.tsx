@@ -37,23 +37,56 @@ export const Hero = () => {
     trackEvent("portfolio_view", "/", `Hero: ${item.title}`);
   };
 
+  const renderShowcaseCard = (item: PortfolioItem, priority = false) => {
+    const imgClass = HERO_SHAPE_CLASSES[item.frameShape ?? "auto"] ?? HERO_SHAPE_CLASSES.auto;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => openHeroItem(item)}
+        aria-label={`View ${item.title}`}
+        className="group relative block w-full overflow-hidden rounded-2xl bg-muted text-left shadow-lux-lg lux-card-interactive focus-visible:outline-primary"
+      >
+        <img
+          src={item.imageUrl}
+          alt={item.title}
+          className={`${imgClass} img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.03]`}
+          fetchPriority={priority ? "high" : "auto"}
+          loading="eager"
+          decoding="async"
+        />
+      </button>
+    );
+  };
+
+  const colLeft = showcaseItems.length === 1 ? showcaseItems : showcaseItems.filter((_, i) => i === 0 || i === 3);
+  const colRight = showcaseItems.length === 1 ? [] : showcaseItems.filter((_, i) => i === 1 || i === 2);
+
   return (
     <section
       id="home"
       aria-labelledby="hero-heading"
-      className="py-12 md:py-16 lg:py-20 bg-background"
+      className="py-10 md:py-14 lg:py-16 bg-background"
     >
       <div className="container mx-auto">
-        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <span className="lux-enter inline-flex items-center gap-1.5 rounded-full bg-background px-3.5 py-1.5 text-xs font-medium text-foreground shadow-lux-sm mb-6">
-              <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        <div
+          className={`grid items-center gap-10 lg:gap-12 ${
+            showcaseItems.length > 0 ? "lg:grid-cols-12" : ""
+          }`}
+        >
+          <div
+            className={`flex flex-col items-start text-left ${
+              showcaseItems.length > 0 ? "lg:col-span-6" : "max-w-2xl"
+            }`}
+          >
+            <span className="lux-enter inline-flex items-center gap-1.5 rounded-full bg-background px-3.5 py-1.5 text-xs font-medium text-foreground shadow-lux-sm mb-5">
+              <MapPin className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
               <span>{config.locationBadge}</span>
             </span>
 
             <h1
               id="hero-heading"
-              className="lux-enter lux-delay-1 text-3xl sm:text-4xl md:text-5xl xl:text-6xl font-bold tracking-tight text-foreground leading-[1.12] mb-5"
+              className="lux-enter lux-delay-1 text-3xl sm:text-4xl md:text-5xl xl:text-[3.4rem] font-bold tracking-tight text-foreground leading-[1.12] mb-5 max-w-xl"
             >
               {config.heroTitle}{" "}
               <span className="text-primary">{config.heroHighlight}</span>
@@ -63,7 +96,7 @@ export const Hero = () => {
               {config.heroDescription}
             </p>
 
-            <div className="lux-enter lux-delay-3 flex w-full flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <div className="lux-enter lux-delay-3 flex w-full flex-col gap-3 sm:flex-row sm:w-auto">
               <Button
                 asChild
                 size="lg"
@@ -96,34 +129,21 @@ export const Hero = () => {
           </div>
 
           {showcaseItems.length > 0 && (
-            <div
-              className={`lux-enter lux-delay-2 ${
-                showcaseItems.length === 1
-                  ? "w-full"
-                  : "columns-1 sm:columns-2 gap-4 sm:gap-5"
-              }`}
-            >
-              {showcaseItems.map((item, idx) => {
-                const imgClass = HERO_SHAPE_CLASSES[item.frameShape ?? "auto"] ?? HERO_SHAPE_CLASSES.auto;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => openHeroItem(item)}
-                    aria-label={`View ${item.title}`}
-                    className="group relative mb-4 sm:mb-5 break-inside-avoid block w-full overflow-hidden rounded-2xl bg-muted text-left shadow-lux-lg lux-card-interactive focus-visible:outline-primary"
-                  >
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className={`${imgClass} img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.03]`}
-                      fetchPriority={idx === 0 ? "high" : "auto"}
-                      loading="eager"
-                      decoding="async"
-                    />
-                  </button>
-                );
-              })}
+            <div className="lux-enter lux-delay-2 lg:col-span-6">
+              {showcaseItems.length === 1 ? (
+                <div className="w-full max-w-lg lg:ml-auto">
+                  {renderShowcaseCard(showcaseItems[0], true)}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <div className="flex flex-col gap-4">
+                    {colLeft.map((item, idx) => renderShowcaseCard(item, idx === 0))}
+                  </div>
+                  <div className="flex flex-col gap-4">
+                    {colRight.map((item) => renderShowcaseCard(item, false))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
