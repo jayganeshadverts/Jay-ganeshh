@@ -1,16 +1,27 @@
--- Jay Ganesh Advertising - Supabase Schema & Security Setup
--- Run this script once in your Supabase Dashboard -> SQL Editor.
+-- Jay Ganesh Advertising - Production Supabase Schema, OAuth Admin Allowlist & Strict RLS
+-- Applied to project: gqdtljbzjvskxvqppmlh
 
 create extension if not exists pgcrypto;
+create schema if not exists private;
 
--- 1. Singleton site configuration (hero copy, about, promo banner, contact details)
+-- 1. Authorized Admin Users (OAuth / Supabase Auth allowlist)
+create table if not exists public.admin_users (
+  email text primary key,
+  user_id uuid references auth.users(id) on delete set null,
+  display_name text not null default '',
+  role text not null default 'admin',
+  last_login_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- 2. Singleton site configuration (hero copy, heroShowcase 3 slots, about, promo banner, contact details)
 create table if not exists public.site_settings (
   id text primary key default 'main',
   data jsonb not null,
   updated_at timestamptz not null default now()
 );
 
--- 2. Trusted clients strip
+-- 3. Trusted clients strip
 create table if not exists public.clients (
   id text primary key,
   name text not null,
@@ -21,7 +32,7 @@ create table if not exists public.clients (
   created_at timestamptz not null default now()
 );
 
--- 3. Portfolio items
+-- 4. Portfolio items
 create table if not exists public.portfolios (
   id text primary key,
   title text not null,
@@ -40,15 +51,7 @@ create table if not exists public.portfolios (
   created_at timestamptz not null default now()
 );
 
--- Safe migrations if portfolios table already existed
-alter table public.portfolios add column if not exists gallery_urls jsonb not null default '[]'::jsonb;
-alter table public.portfolios add column if not exists dimensions text not null default '';
-alter table public.portfolios add column if not exists material text not null default '';
-alter table public.portfolios add column if not exists location_area text not null default '';
-alter table public.portfolios add column if not exists placement text not null default 'both';
-alter table public.portfolios add column if not exists frame_shape text not null default 'auto';
-
--- 4. Customer reviews (manually curated via Admin Dashboard)
+-- 5. Customer reviews
 create table if not exists public.reviews (
   id text primary key,
   author text not null,
@@ -61,7 +64,7 @@ create table if not exists public.reviews (
   created_at timestamptz not null default now()
 );
 
--- 5. Services & seasonal offerings
+-- 6. Services & seasonal offerings
 create table if not exists public.services (
   id text primary key,
   title text not null,
@@ -74,7 +77,7 @@ create table if not exists public.services (
   sort_order integer not null default 0
 );
 
--- 6. Quote / Contact inquiries inbox
+-- 7. Quote / Contact inquiries inbox
 create table if not exists public.inquiries (
   id text primary key,
   name text not null,
@@ -86,7 +89,7 @@ create table if not exists public.inquiries (
   created_at timestamptz not null default now()
 );
 
--- 7. Basic website insights events
+-- 8. Website insights events
 create table if not exists public.analytics_events (
   id text primary key,
   event_type text not null,
@@ -95,55 +98,48 @@ create table if not exists public.analytics_events (
   created_at timestamptz not null default now()
 );
 
--- 8. Admin passcode hash (default PIN: 1717 — change inside /admin -> Settings)
-create table if not exists public.admin_security (
-  id text primary key default 'main',
-  pin_hash text not null,
-  updated_at timestamptz not null default now()
-);
+-- Indexes
+create index if not exists clients_visible_sort_idx on public.clients (visible, sort_order);
+create index if not exists portfolios_visible_sort_idx on public.portfolios (visible, sort_order);
+create index if not exists services_visible_sort_idx on public.services (visible, sort_order);
+create index if not exists inquiries_created_at_idx on public.inquiries (created_at desc);
+create index if not exists analytics_events_created_at_idx on public.analytics_events (created_at desc);
+create index if not exists admin_users_user_id_idx on public.admin_users (user_id);
 
-insert into public.admin_security (id, pin_hash)
-values ('main', crypt('1717', gen_salt('bf')))
-on conflict (id) do nothing;
-
--- PIN verification RPC (never exposes pin_hash to browser)
-create or replace function public.verify_admin_pin(pin_input text)
+-- Private Admin Check Helper
+create or replace function private.is_admin()
 returns boolean
 language sql
+stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
-  select exists (
-    select 1
-    from public.admin_security
-    where id = 'main'
-      and pin_hash = crypt(pin_input, pin_hash)
-  );
+  select (select auth.uid()) is not null
+    and exists (
+      select 1
+      from public.admin_users au
+      where au.user_id = (select auth.uid())
+         or lower(au.email) = lower(coalesce((select auth.jwt() ->> 'email'), ''))
+    );
 $$;
 
--- Change PIN RPC
-create or replace function public.update_admin_pin(current_pin text, new_pin text)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if length(trim(new_pin)) < 4 then
-    return false;
-  end if;
-  if not public.verify_admin_pin(current_pin) then
-    return false;
-  end if;
-  update public.admin_security
-  set pin_hash = crypt(new_pin, gen_salt('bf')),
-      updated_at = now()
-  where id = 'main';
-  return true;
-end;
-$$;
+grant usage on schema private to authenticated;
+grant execute on function private.is_admin() to authenticated;
+revoke execute on function private.is_admin() from anon, public;
 
--- Row Level Security
+-- Least-privilege table grants
+revoke all on all tables in schema public from public;
+grant select on public.site_settings, public.clients, public.portfolios, public.reviews, public.services to anon, authenticated;
+grant insert, update, delete on public.site_settings, public.clients, public.portfolios, public.reviews, public.services to authenticated;
+
+grant insert on public.inquiries, public.analytics_events to anon, authenticated;
+grant select, update, delete on public.inquiries to authenticated;
+grant select, delete on public.analytics_events to authenticated;
+
+grant select, insert, update, delete on public.admin_users to authenticated;
+
+-- Enable RLS
+alter table public.admin_users enable row level security;
 alter table public.site_settings enable row level security;
 alter table public.clients enable row level security;
 alter table public.portfolios enable row level security;
@@ -151,35 +147,60 @@ alter table public.reviews enable row level security;
 alter table public.services enable row level security;
 alter table public.inquiries enable row level security;
 alter table public.analytics_events enable row level security;
-alter table public.admin_security enable row level security;
 
--- Public read access for site content
-create policy "Public read site_settings" on public.site_settings for select using (true);
-create policy "Public write site_settings" on public.site_settings for all using (true) with check (true);
+-- Public Content Policies
+create policy "Public read site_settings" on public.site_settings for select to anon, authenticated using (true);
+create policy "Admin write site_settings" on public.site_settings for insert to authenticated with check ((select private.is_admin()));
+create policy "Admin update site_settings" on public.site_settings for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete site_settings" on public.site_settings for delete to authenticated using ((select private.is_admin()));
 
-create policy "Public read clients" on public.clients for select using (true);
-create policy "Public write clients" on public.clients for all using (true) with check (true);
+create policy "Public read clients" on public.clients for select to anon, authenticated using (true);
+create policy "Admin insert clients" on public.clients for insert to authenticated with check ((select private.is_admin()));
+create policy "Admin update clients" on public.clients for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete clients" on public.clients for delete to authenticated using ((select private.is_admin()));
 
-create policy "Public read portfolios" on public.portfolios for select using (true);
-create policy "Public write portfolios" on public.portfolios for all using (true) with check (true);
+create policy "Public read portfolios" on public.portfolios for select to anon, authenticated using (true);
+create policy "Admin insert portfolios" on public.portfolios for insert to authenticated with check ((select private.is_admin()));
+create policy "Admin update portfolios" on public.portfolios for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete portfolios" on public.portfolios for delete to authenticated using ((select private.is_admin()));
 
-create policy "Public read reviews" on public.reviews for select using (true);
-create policy "Public write reviews" on public.reviews for all using (true) with check (true);
+create policy "Public read reviews" on public.reviews for select to anon, authenticated using (true);
+create policy "Admin insert reviews" on public.reviews for insert to authenticated with check ((select private.is_admin()));
+create policy "Admin update reviews" on public.reviews for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete reviews" on public.reviews for delete to authenticated using ((select private.is_admin()));
 
-create policy "Public read services" on public.services for select using (true);
-create policy "Public write services" on public.services for all using (true) with check (true);
+create policy "Public read services" on public.services for select to anon, authenticated using (true);
+create policy "Admin insert services" on public.services for insert to authenticated with check ((select private.is_admin()));
+create policy "Admin update services" on public.services for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete services" on public.services for delete to authenticated using ((select private.is_admin()));
 
-create policy "Public insert and manage inquiries" on public.inquiries for all using (true) with check (true);
-create policy "Public insert and read analytics" on public.analytics_events for all using (true) with check (true);
+-- Inquiries & Analytics
+create policy "Public submit inquiries" on public.inquiries for insert to anon, authenticated with check (char_length(trim(name)) >= 2 and char_length(trim(message)) >= 4);
+create policy "Admin select inquiries" on public.inquiries for select to authenticated using ((select private.is_admin()));
+create policy "Admin update inquiries" on public.inquiries for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete inquiries" on public.inquiries for delete to authenticated using ((select private.is_admin()));
 
--- Never allow direct select on admin_security
-create policy "Deny direct read admin_security" on public.admin_security for select using (false);
+create policy "Public insert analytics" on public.analytics_events for insert to anon, authenticated with check (event_type in ('page_view', 'whatsapp_click', 'phone_click', 'email_click', 'portfolio_view', 'quote_submit'));
+create policy "Admin select analytics" on public.analytics_events for select to authenticated using ((select private.is_admin()));
+create policy "Admin delete analytics" on public.analytics_events for delete to authenticated using ((select private.is_admin()));
 
--- Storage bucket for portfolio & client logo uploads
+-- Admin Allowlist
+create policy "Admin select admin_users" on public.admin_users for select to authenticated using ((select private.is_admin()));
+create policy "Admin insert admin_users" on public.admin_users for insert to authenticated with check ((select private.is_admin()));
+create policy "Admin update admin_users" on public.admin_users for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Admin delete admin_users" on public.admin_users for delete to authenticated using ((select private.is_admin()));
+
+-- Storage Bucket 'media'
 insert into storage.buckets (id, name, public)
 values ('media', 'media', true)
 on conflict (id) do nothing;
 
-create policy "Public read media" on storage.objects for select using (bucket_id = 'media');
-create policy "Public upload media" on storage.objects for insert with check (bucket_id = 'media');
-create policy "Public delete media" on storage.objects for delete using (bucket_id = 'media');
+create policy "Public read media" on storage.objects for select to anon, authenticated using (bucket_id = 'media');
+create policy "Admin insert media" on storage.objects for insert to authenticated with check (bucket_id = 'media' and (select private.is_admin()));
+create policy "Admin update media" on storage.objects for update to authenticated using (bucket_id = 'media' and (select private.is_admin())) with check (bucket_id = 'media' and (select private.is_admin()));
+create policy "Admin delete media" on storage.objects for delete to authenticated using (bucket_id = 'media' and (select private.is_admin()));
+
+-- Seed primary Jay Ganesh Admin account
+insert into public.admin_users (email, display_name, role)
+values ('jayganeshadvertising1717@gmail.com', 'Jay Ganesh Advertising', 'owner')
+on conflict (email) do nothing;

@@ -1,6 +1,7 @@
 import { DEFAULT_ADMIN_PIN, DEFAULT_SITE_DATA } from "@/data/defaultSiteData";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type {
+  AdminUserItem,
   AnalyticsEvent,
   AnalyticsEventType,
   ClientItem,
@@ -89,12 +90,6 @@ export async function loadSiteBundle(): Promise<SiteDataBundle> {
       supabase.from("services").select("*").order("sort_order", { ascending: true }),
     ]);
 
-    // Seed initial defaults if tables are empty
-    if (!settingsRes.data && !settingsRes.error) {
-      await seedSupabaseDefaults();
-      return DEFAULT_SITE_DATA;
-    }
-
     const config = mergeConfig(settingsRes.data?.data as Partial<SiteConfig> | undefined);
 
     const clients: ClientItem[] = (clientsRes.data ?? []).map((r) => ({
@@ -152,10 +147,10 @@ export async function loadSiteBundle(): Promise<SiteDataBundle> {
 
     return {
       config,
-      clients: clients.length ? clients : DEFAULT_SITE_DATA.clients,
-      portfolios: portfolios.length ? portfolios : DEFAULT_SITE_DATA.portfolios,
+      clients: clientsRes.data ? clients : DEFAULT_SITE_DATA.clients,
+      portfolios: portfoliosRes.data ? portfolios : DEFAULT_SITE_DATA.portfolios,
       reviews,
-      services: services.length ? services : DEFAULT_SITE_DATA.services,
+      services: servicesRes.data ? services : DEFAULT_SITE_DATA.services,
     };
   } catch (err) {
     console.warn("Falling back to local site bundle:", err);
@@ -163,82 +158,28 @@ export async function loadSiteBundle(): Promise<SiteDataBundle> {
   }
 }
 
-async function seedSupabaseDefaults(): Promise<void> {
-  if (!supabase) return;
-  const d = DEFAULT_SITE_DATA;
-  await supabase.from("site_settings").upsert({ id: "main", data: d.config });
-  if (d.clients.length) {
-    await supabase.from("clients").upsert(
-      d.clients.map((c) => ({
-        id: c.id,
-        name: c.name,
-        sector: c.sector,
-        logo_url: c.logoUrl,
-        visible: c.visible,
-        sort_order: c.sortOrder,
-      }))
-    );
-  }
-  if (d.portfolios.length) {
-    await supabase.from("portfolios").upsert(
-      d.portfolios.map((p) => ({
-        id: p.id,
-        title: p.title,
-        category: p.category,
-        image_url: p.imageUrl,
-        gallery_urls: p.galleryUrls ?? [],
-        description: p.description,
-        dimensions: p.dimensions ?? "",
-        material: p.material ?? "",
-        location_area: p.locationArea ?? "",
-        placement: p.placement ?? "both",
-        frame_shape: p.frameShape ?? "auto",
-        is_featured: p.isFeatured,
-        visible: p.visible,
-        sort_order: p.sortOrder,
-        created_at: p.createdAt,
-      }))
-    );
-  }
-  if (d.services.length) {
-    await supabase.from("services").upsert(
-      d.services.map((s) => ({
-        id: s.id,
-        title: s.title,
-        description: s.description,
-        icon_name: s.iconName,
-        items: s.items,
-        is_featured: s.isFeatured,
-        seasonal_tag: s.seasonalTag ?? null,
-        visible: s.visible,
-        sort_order: s.sortOrder,
-      }))
-    );
-  }
-}
-
 export async function saveConfig(config: SiteConfig): Promise<void> {
-  const bundle = getLocalBundle();
-  writeLocal(KEYS.bundle, { ...bundle, config });
-
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase
       .from("site_settings")
       .upsert({ id: "main", data: config, updated_at: new Date().toISOString() });
     if (error) throw error;
+    return;
   }
+
+  const bundle = getLocalBundle();
+  writeLocal(KEYS.bundle, { ...bundle, config });
 }
 
 export async function saveClients(clients: ClientItem[]): Promise<void> {
-  const bundle = getLocalBundle();
-  writeLocal(KEYS.bundle, { ...bundle, clients });
-
   if (isSupabaseConfigured && supabase) {
-    const { data: existing } = await supabase.from("clients").select("id");
+    const { data: existing, error: fetchErr } = await supabase.from("clients").select("id");
+    if (fetchErr) throw fetchErr;
     const keepIds = new Set(clients.map((c) => c.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      await supabase.from("clients").delete().in("id", toDelete);
+      const { error: delErr } = await supabase.from("clients").delete().in("id", toDelete);
+      if (delErr) throw delErr;
     }
     if (clients.length) {
       const { error } = await supabase.from("clients").upsert(
@@ -253,19 +194,22 @@ export async function saveClients(clients: ClientItem[]): Promise<void> {
       );
       if (error) throw error;
     }
+    return;
   }
+
+  const bundle = getLocalBundle();
+  writeLocal(KEYS.bundle, { ...bundle, clients });
 }
 
 export async function savePortfolios(portfolios: PortfolioItem[]): Promise<void> {
-  const bundle = getLocalBundle();
-  writeLocal(KEYS.bundle, { ...bundle, portfolios });
-
   if (isSupabaseConfigured && supabase) {
-    const { data: existing } = await supabase.from("portfolios").select("id");
+    const { data: existing, error: fetchErr } = await supabase.from("portfolios").select("id");
+    if (fetchErr) throw fetchErr;
     const keepIds = new Set(portfolios.map((p) => p.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      await supabase.from("portfolios").delete().in("id", toDelete);
+      const { error: delErr } = await supabase.from("portfolios").delete().in("id", toDelete);
+      if (delErr) throw delErr;
     }
     if (portfolios.length) {
       const { error } = await supabase.from("portfolios").upsert(
@@ -289,19 +233,22 @@ export async function savePortfolios(portfolios: PortfolioItem[]): Promise<void>
       );
       if (error) throw error;
     }
+    return;
   }
+
+  const bundle = getLocalBundle();
+  writeLocal(KEYS.bundle, { ...bundle, portfolios });
 }
 
 export async function saveReviews(reviews: ReviewItem[]): Promise<void> {
-  const bundle = getLocalBundle();
-  writeLocal(KEYS.bundle, { ...bundle, reviews });
-
   if (isSupabaseConfigured && supabase) {
-    const { data: existing } = await supabase.from("reviews").select("id");
+    const { data: existing, error: fetchErr } = await supabase.from("reviews").select("id");
+    if (fetchErr) throw fetchErr;
     const keepIds = new Set(reviews.map((r) => r.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      await supabase.from("reviews").delete().in("id", toDelete);
+      const { error: delErr } = await supabase.from("reviews").delete().in("id", toDelete);
+      if (delErr) throw delErr;
     }
     if (reviews.length) {
       const { error } = await supabase.from("reviews").upsert(
@@ -319,19 +266,22 @@ export async function saveReviews(reviews: ReviewItem[]): Promise<void> {
       );
       if (error) throw error;
     }
+    return;
   }
+
+  const bundle = getLocalBundle();
+  writeLocal(KEYS.bundle, { ...bundle, reviews });
 }
 
 export async function saveServices(services: ServiceItem[]): Promise<void> {
-  const bundle = getLocalBundle();
-  writeLocal(KEYS.bundle, { ...bundle, services });
-
   if (isSupabaseConfigured && supabase) {
-    const { data: existing } = await supabase.from("services").select("id");
+    const { data: existing, error: fetchErr } = await supabase.from("services").select("id");
+    if (fetchErr) throw fetchErr;
     const keepIds = new Set(services.map((s) => s.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      await supabase.from("services").delete().in("id", toDelete);
+      const { error: delErr } = await supabase.from("services").delete().in("id", toDelete);
+      if (delErr) throw delErr;
     }
     if (services.length) {
       const { error } = await supabase.from("services").upsert(
@@ -349,7 +299,11 @@ export async function saveServices(services: ServiceItem[]): Promise<void> {
       );
       if (error) throw error;
     }
+    return;
   }
+
+  const bundle = getLocalBundle();
+  writeLocal(KEYS.bundle, { ...bundle, services });
 }
 
 export async function uploadMediaFile(file: File, folder: "portfolio" | "clients"): Promise<string> {
@@ -365,7 +319,6 @@ export async function uploadMediaFile(file: File, folder: "portfolio" | "clients
     return data.publicUrl;
   }
 
-  // Local mode: compress to max 1200px WebP/JPEG data URL so localStorage stays healthy
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Failed to read file"));
@@ -397,18 +350,17 @@ export async function loadInquiries(): Promise<InquiryItem[]> {
       .from("inquiries")
       .select("*")
       .order("created_at", { ascending: false });
-    if (!error && data) {
-      return data.map((r) => ({
-        id: r.id,
-        name: r.name,
-        phone: r.phone ?? "",
-        email: r.email ?? "",
-        service: r.service ?? "",
-        message: r.message,
-        status: (r.status as InquiryStatus) ?? "New",
-        createdAt: r.created_at,
-      }));
-    }
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      phone: r.phone ?? "",
+      email: r.email ?? "",
+      service: r.service ?? "",
+      message: r.message,
+      status: (r.status as InquiryStatus) ?? "New",
+      createdAt: r.created_at,
+    }));
   }
   return readLocal<InquiryItem[]>(KEYS.inquiries, []);
 }
@@ -423,11 +375,8 @@ export async function createInquiry(
     createdAt: new Date().toISOString(),
   };
 
-  const local = readLocal<InquiryItem[]>(KEYS.inquiries, []);
-  writeLocal(KEYS.inquiries, [item, ...local]);
-
   if (isSupabaseConfigured && supabase) {
-    await supabase.from("inquiries").insert({
+    const { error } = await supabase.from("inquiries").insert({
       id: item.id,
       name: item.name,
       phone: item.phone,
@@ -437,35 +386,41 @@ export async function createInquiry(
       status: item.status,
       created_at: item.createdAt,
     });
+    if (error) throw error;
+    return item;
   }
 
+  const local = readLocal<InquiryItem[]>(KEYS.inquiries, []);
+  writeLocal(KEYS.inquiries, [item, ...local]);
   return item;
 }
 
 export async function updateInquiryStatus(id: string, status: InquiryStatus): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from("inquiries").update({ status }).eq("id", id);
+    if (error) throw error;
+    return;
+  }
+
   const local = readLocal<InquiryItem[]>(KEYS.inquiries, []);
   writeLocal(
     KEYS.inquiries,
     local.map((i) => (i.id === id ? { ...i, status } : i))
   );
-
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.from("inquiries").update({ status }).eq("id", id);
-    if (error) throw error;
-  }
 }
 
 export async function deleteInquiry(id: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from("inquiries").delete().eq("id", id);
+    if (error) throw error;
+    return;
+  }
+
   const local = readLocal<InquiryItem[]>(KEYS.inquiries, []);
   writeLocal(
     KEYS.inquiries,
     local.filter((i) => i.id !== id)
   );
-
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.from("inquiries").delete().eq("id", id);
-    if (error) throw error;
-  }
 }
 
 // Analytics
@@ -484,9 +439,6 @@ export async function trackAnalyticsEvent(
     createdAt: new Date().toISOString(),
   };
 
-  const local = readLocal<AnalyticsEvent[]>(KEYS.analytics, []);
-  writeLocal(KEYS.analytics, [evt, ...local].slice(0, 1000));
-
   if (isSupabaseConfigured && supabase) {
     await supabase.from("analytics_events").insert({
       id: evt.id,
@@ -495,7 +447,11 @@ export async function trackAnalyticsEvent(
       label: evt.label ?? null,
       created_at: evt.createdAt,
     });
+    return;
   }
+
+  const local = readLocal<AnalyticsEvent[]>(KEYS.analytics, []);
+  writeLocal(KEYS.analytics, [evt, ...local].slice(0, 1000));
 }
 
 export async function loadAnalyticsEvents(): Promise<AnalyticsEvent[]> {
@@ -505,38 +461,148 @@ export async function loadAnalyticsEvents(): Promise<AnalyticsEvent[]> {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(1000);
-    if (!error && data) {
-      return data.map((r) => ({
-        id: r.id,
-        eventType: r.event_type as AnalyticsEventType,
-        path: r.path,
-        label: r.label ?? undefined,
-        createdAt: r.created_at,
-      }));
-    }
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      id: r.id,
+      eventType: r.event_type as AnalyticsEventType,
+      path: r.path,
+      label: r.label ?? undefined,
+      createdAt: r.created_at,
+    }));
   }
   return readLocal<AnalyticsEvent[]>(KEYS.analytics, []);
 }
 
-// Admin PIN Auth
-export async function verifyAdminPin(pin: string): Promise<boolean> {
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc("verify_admin_pin", { pin_input: pin });
-    if (!error) return Boolean(data);
+// ==========================================
+// Supabase OAuth & Email Auth + Admin Allowlist
+// ==========================================
+export interface AdminAuthCheckResult {
+  status: "authorized" | "unauthorized" | "unauthenticated";
+  email?: string;
+  displayName?: string;
+}
+
+export async function checkCurrentAdminSession(): Promise<AdminAuthCheckResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { status: "unauthenticated" };
   }
+
+  const { data: userRes, error: userErr } = await supabase.auth.getUser();
+  if (userErr || !userRes.user) {
+    return { status: "unauthenticated" };
+  }
+
+  const user = userRes.user;
+  const userEmail = (user.email ?? "").trim().toLowerCase();
+  const metaName =
+    (user.user_metadata?.full_name as string | undefined) ||
+    (user.user_metadata?.name as string | undefined) ||
+    "";
+
+  const { data: adminRow, error: adminErr } = await supabase
+    .from("admin_users")
+    .select("email, display_name, user_id")
+    .ilike("email", userEmail)
+    .maybeSingle();
+
+  if (adminErr || !adminRow) {
+    return {
+      status: "unauthorized",
+      email: user.email ?? "",
+      displayName: metaName,
+    };
+  }
+
+  // Link user_id and last_login_at on first OAuth sign-in
+  await supabase
+    .from("admin_users")
+    .update({
+      user_id: user.id,
+      display_name: metaName || adminRow.display_name || "",
+      last_login_at: new Date().toISOString(),
+    })
+    .eq("email", adminRow.email);
+
+  return {
+    status: "authorized",
+    email: adminRow.email,
+    displayName: metaName || adminRow.display_name || adminRow.email,
+  };
+}
+
+export async function signInAdminWithGoogle(): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${window.location.origin}/admin`,
+    },
+  });
+  if (error) throw error;
+}
+
+export async function signInAdminWithPassword(email: string, password: string): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw error;
+}
+
+export async function sendAdminMagicLink(email: string): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { emailRedirectTo: `${window.location.origin}/admin` },
+  });
+  if (error) throw error;
+}
+
+export async function signOutAdmin(): Promise<void> {
+  if (!supabase) return;
+  await supabase.auth.signOut();
+}
+
+export async function loadAdminUsers(): Promise<AdminUserItem[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from("admin_users")
+    .select("*")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    email: r.email,
+    userId: r.user_id,
+    displayName: r.display_name ?? "",
+    role: r.role ?? "admin",
+    lastLoginAt: r.last_login_at,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function addAdminUser(email: string, displayName = ""): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const cleanEmail = email.trim().toLowerCase();
+  const { error } = await supabase.from("admin_users").upsert({
+    email: cleanEmail,
+    display_name: displayName.trim(),
+    role: "admin",
+  });
+  if (error) throw error;
+}
+
+export async function removeAdminUser(email: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from("admin_users").delete().eq("email", email);
+  if (error) throw error;
+}
+
+// Local Mode PIN fallback (only used when VITE_SUPABASE_* env vars are absent)
+export async function verifyLocalPin(pin: string): Promise<boolean> {
   const savedPin = readLocal<string>(KEYS.pin, DEFAULT_ADMIN_PIN);
   return pin === savedPin;
 }
 
-export async function updateAdminPin(currentPin: string, newPin: string): Promise<boolean> {
+export async function updateLocalPin(currentPin: string, newPin: string): Promise<boolean> {
   if (newPin.trim().length < 4) return false;
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc("update_admin_pin", {
-      current_pin: currentPin,
-      new_pin: newPin.trim(),
-    });
-    if (!error) return Boolean(data);
-  }
   const savedPin = readLocal<string>(KEYS.pin, DEFAULT_ADMIN_PIN);
   if (currentPin !== savedPin) return false;
   writeLocal(KEYS.pin, newPin.trim());
