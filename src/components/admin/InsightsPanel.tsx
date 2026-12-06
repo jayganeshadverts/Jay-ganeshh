@@ -64,7 +64,7 @@ export function InsightsPanel({ events, inquiries, onRefresh, refreshing }: Insi
         <div>
           <h2 className="text-2xl font-bold text-foreground">Website Insights</h2>
           <p className="text-sm text-muted-foreground">
-            Basic traffic and customer intent tracking from the live public website.
+            Website visits, WhatsApp clicks, and popular work samples from your live site.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="h-10 w-fit">
@@ -97,7 +97,7 @@ export function InsightsPanel({ events, inquiries, onRefresh, refreshing }: Insi
         <Card className="lg:col-span-2 border-border bg-background">
           <CardHeader>
             <CardTitle className="text-base font-semibold">Last 7 Days Activity</CardTitle>
-            <CardDescription>Page views vs high-intent clicks (WhatsApp, calls, portfolio, forms)</CardDescription>
+            <CardDescription>Website visits compared with WhatsApp, phone, and form enquiries</CardDescription>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">

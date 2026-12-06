@@ -105,7 +105,7 @@ export const Navigation = () => {
             })}
           </nav>
 
-          <div className="hidden md:flex items-center gap-2 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <LanguageSelector />
             <Button variant="outline" asChild className="h-10 px-4 lux-btn-pop shadow-lux-sm">
               <Link to="/portfolio">{t("nav.our_portfolio")}</Link>
@@ -127,7 +127,7 @@ export const Navigation = () => {
             </Button>
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
             <LanguageSelector />
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>

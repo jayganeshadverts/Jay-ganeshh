@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Download, KeyRound, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +9,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSiteData } from "@/context/SiteDataContext";
 import { importSiteBundle, updateAdminPin } from "@/lib/cmsStore";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import {
   cleanMultilineText,
   cleanPlainText,
@@ -194,16 +192,11 @@ export function SiteSettingsPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">Site Content, Contact & Settings</h2>
-          <p className="text-sm text-muted-foreground">
-            Update seasonal promo banners, hero copy, About text, contact numbers, hours, and passcode.
-          </p>
-        </div>
-        <Badge variant={isSupabaseConfigured ? "default" : "secondary"}>
-          {isSupabaseConfigured ? "Supabase Cloud Sync Active" : "Local Preview Storage"}
-        </Badge>
+      <div>
+        <h2 className="text-2xl font-bold text-foreground">Site Content, Contact &amp; Settings</h2>
+        <p className="text-sm text-muted-foreground">
+          Update announcement banners, homepage text, About details, contact numbers, hours, and passcode.
+        </p>
       </div>
 
       <form onSubmit={handleSaveConfig} className="space-y-6">
@@ -488,7 +481,7 @@ export function SiteSettingsPanel() {
           <CardHeader>
             <CardTitle className="text-base font-semibold">Change Admin Passcode (PIN)</CardTitle>
             <CardDescription>
-              Minimum 4 digits or characters. Stored hashed in Supabase Postgres.
+              Choose a 4–20 character passcode with no spaces.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -537,23 +530,23 @@ export function SiteSettingsPanel() {
 
         <Card className="border-border bg-background">
           <CardHeader>
-            <CardTitle className="text-base font-semibold">Backup & Restore Snapshot</CardTitle>
+            <CardTitle className="text-base font-semibold">Website Backup &amp; Restore</CardTitle>
             <CardDescription>
-              Download a JSON snapshot anytime or restore saved site data.
+              Download a backup copy of your website details anytime or restore from a saved file.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={handleExportJson} className="h-10">
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Export Backup JSON</span>
+                <span>Download Backup</span>
               </Button>
               <label
                 htmlFor="import-json"
                 className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
-                <span>Restore JSON</span>
+                <span>Restore Backup</span>
               </label>
               <input id="import-json" type="file" accept=".json" className="sr-only" onChange={handleImportJson} />
             </div>

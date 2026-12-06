@@ -37,10 +37,10 @@ const HERO_SLOT_META = [
 ] as const;
 
 const SHAPE_OPTIONS: { value: PortfolioFrameShape; label: string }[] = [
-  { value: "auto", label: "Adapt Box to Media (Auto)" },
-  { value: "landscape", label: "Wide Signboard (16:9 Crop)" },
-  { value: "standard", label: "Standard Card (4:3 Crop)" },
-  { value: "portrait", label: "Portrait Poster (3:4 Crop)" },
+  { value: "auto", label: "Auto (Fit Image Proportions)" },
+  { value: "landscape", label: "Wide Signboard (16:9)" },
+  { value: "standard", label: "Standard Card (4:3)" },
+  { value: "portrait", label: "Tall Poster (3:4)" },
 ];
 
 export function PortfolioPanel() {
@@ -308,9 +308,9 @@ export function PortfolioPanel() {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold text-foreground">Hero Top 3 & Portfolio Manager</h2>
+        <h2 className="text-2xl font-bold text-foreground">Homepage Banner &amp; Portfolio</h2>
         <p className="text-sm text-muted-foreground">
-          Set the 3 fixed Hero showcase images independently, and manage your Portfolio gallery with adapting boxes.
+          Pick the 3 showcase photos for your homepage top banner, and manage all work samples shown in your portfolio.
         </p>
       </div>
 
@@ -432,10 +432,10 @@ export function PortfolioPanel() {
       <Card id="portfolio-form-card" className="border-border bg-background">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
-            {editingId ? "Edit Portfolio Item" : "Add to Portfolio Gallery (Adapting Bento Boxes)"}
+            {editingId ? "Edit Portfolio Item" : "Add New Portfolio Work"}
           </CardTitle>
           <CardDescription>
-            Portfolio cards automatically adapt box height to match your uploaded image proportions.
+            Each work photo automatically adjusts to match vertical banners, wide boards, or standard cards.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -467,7 +467,7 @@ export function PortfolioPanel() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="port-shape">Portfolio Box Sizing</Label>
+                <Label htmlFor="port-shape">Display Frame</Label>
                 <select
                   id="port-shape"
                   value={frameShape}
@@ -603,7 +603,7 @@ export function PortfolioPanel() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="port-desc">Project Notes (shown in lightbox)</Label>
+              <Label htmlFor="port-desc">Project Notes (shown when opened)</Label>
               <Textarea
                 id="port-desc"
                 rows={2}

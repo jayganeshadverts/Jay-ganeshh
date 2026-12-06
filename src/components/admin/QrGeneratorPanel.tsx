@@ -92,7 +92,7 @@ export function QrGeneratorPanel() {
               className="h-9"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Download SVG</span>
+              <span>Download QR File</span>
             </Button>
           </CardContent>
         </Card>
@@ -117,7 +117,7 @@ export function QrGeneratorPanel() {
               className="h-9"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Download SVG</span>
+              <span>Download QR File</span>
             </Button>
           </CardContent>
         </Card>

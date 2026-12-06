@@ -28,7 +28,6 @@ import {
   loadInquiries,
   lockAdminSession,
 } from "@/lib/cmsStore";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import type { AnalyticsEvent, InquiryItem } from "@/types/cms";
 import brandMark from "@/assets/brand-mark.png";
 
@@ -97,7 +96,7 @@ const Admin = () => {
             <div>
               <p className="text-sm font-bold leading-none">Jay Ganesh Admin</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {isSupabaseConfigured ? "Supabase Cloud Connected" : "Local Browser Mode"}
+                Studio Dashboard &amp; Inquiries
               </p>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Check, Copy, Eye, EyeOff, HelpCircle, Lock } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, HelpCircle, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { verifyAdminPin } from "@/lib/cmsStore";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { INQUIRY_LIMITS, validatePinFormat } from "@/lib/validation";
 import brandMark from "@/assets/brand-mark.png";
 
@@ -21,21 +20,18 @@ interface AdminLoginProps {
   onSuccess: () => void;
 }
 
-const SQL_RESET_SNIPPET = "SELECT private.set_admin_pin('1717');";
-
 export function AdminLogin({ onSuccess }: AdminLoginProps) {
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const check = validatePinFormat(pin);
     if (!check.valid) {
-      setError(check.error || "Please enter a valid passcode.");
+      setError(check.error || "Please enter your passcode.");
       return;
     }
 
@@ -52,16 +48,6 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
       setError("Unable to verify passcode right now.");
     } finally {
       setChecking(false);
-    }
-  };
-
-  const handleCopySql = async () => {
-    try {
-      await navigator.clipboard.writeText(SQL_RESET_SNIPPET);
-      setCopiedSql(true);
-      setTimeout(() => setCopiedSql(false), 2000);
-    } catch {
-      // ignore clipboard errors
     }
   };
 
@@ -146,13 +132,6 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
                 <span>{checking ? "Verifying..." : "Unlock Dashboard"}</span>
               </Button>
             </form>
-
-            <div className="mt-5 border-t border-border pt-4 text-xs text-muted-foreground text-center">
-              Database Mode:{" "}
-              <span className="font-medium text-foreground">
-                {isSupabaseConfigured ? "Supabase Cloud Connected" : "Local Browser Mode"}
-              </span>
-            </div>
           </CardContent>
         </Card>
       </div>
@@ -160,35 +139,14 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
       <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Reset Forgotten Admin PIN</DialogTitle>
+            <DialogTitle>Need to Reset Your PIN?</DialogTitle>
             <DialogDescription>
-              For security, the staff PIN cannot be reset from the public website without database owner access.
+              For shop security, passcodes cannot be reset automatically from this screen.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-sm text-foreground">
-            <p className="text-muted-foreground leading-relaxed">
-              Sign in to your <strong>Supabase Dashboard → SQL Editor</strong> and run the command below (replace{" "}
-              <code className="font-mono text-foreground">1717</code> with your desired 4–20 character PIN):
-            </p>
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
-              <code className="text-xs font-mono text-foreground select-all break-all">
-                {SQL_RESET_SNIPPET}
-              </code>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCopySql}
-                className="h-8 shrink-0 gap-1.5"
-              >
-                {copiedSql ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copiedSql ? "Copied" : "Copy"}</span>
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Once executed, return here and unlock the dashboard immediately with your new PIN.
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            If you forgot your staff PIN, please contact the studio owner or your website administrator to reset the passcode for you. Once updated, you can unlock this dashboard right away.
+          </p>
         </DialogContent>
       </Dialog>
     </div>
