@@ -1,7 +1,14 @@
 import { DEFAULT_ADMIN_PIN, DEFAULT_SITE_DATA } from "@/data/defaultSiteData";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import {
+  getAdminSupabaseClient,
+  getSessionAdminPin,
+  isSupabaseConfigured,
+  setSessionAdminPin,
+  supabase,
+  supabaseKey,
+  supabaseUrl,
+} from "@/lib/supabase";
 import type {
-  AdminUserItem,
   AnalyticsEvent,
   AnalyticsEventType,
   ClientItem,
@@ -158,9 +165,16 @@ export async function loadSiteBundle(): Promise<SiteDataBundle> {
   }
 }
 
+function requireAdminClient() {
+  const client = getAdminSupabaseClient();
+  if (!client) throw new Error("Supabase not configured");
+  return client;
+}
+
 export async function saveConfig(config: SiteConfig): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { error } = await admin
       .from("site_settings")
       .upsert({ id: "main", data: config, updated_at: new Date().toISOString() });
     if (error) throw error;
@@ -172,17 +186,18 @@ export async function saveConfig(config: SiteConfig): Promise<void> {
 }
 
 export async function saveClients(clients: ClientItem[]): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { data: existing, error: fetchErr } = await supabase.from("clients").select("id");
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { data: existing, error: fetchErr } = await admin.from("clients").select("id");
     if (fetchErr) throw fetchErr;
     const keepIds = new Set(clients.map((c) => c.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      const { error: delErr } = await supabase.from("clients").delete().in("id", toDelete);
+      const { error: delErr } = await admin.from("clients").delete().in("id", toDelete);
       if (delErr) throw delErr;
     }
     if (clients.length) {
-      const { error } = await supabase.from("clients").upsert(
+      const { error } = await admin.from("clients").upsert(
         clients.map((c, idx) => ({
           id: c.id,
           name: c.name,
@@ -202,17 +217,18 @@ export async function saveClients(clients: ClientItem[]): Promise<void> {
 }
 
 export async function savePortfolios(portfolios: PortfolioItem[]): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { data: existing, error: fetchErr } = await supabase.from("portfolios").select("id");
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { data: existing, error: fetchErr } = await admin.from("portfolios").select("id");
     if (fetchErr) throw fetchErr;
     const keepIds = new Set(portfolios.map((p) => p.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      const { error: delErr } = await supabase.from("portfolios").delete().in("id", toDelete);
+      const { error: delErr } = await admin.from("portfolios").delete().in("id", toDelete);
       if (delErr) throw delErr;
     }
     if (portfolios.length) {
-      const { error } = await supabase.from("portfolios").upsert(
+      const { error } = await admin.from("portfolios").upsert(
         portfolios.map((p, idx) => ({
           id: p.id,
           title: p.title,
@@ -241,17 +257,18 @@ export async function savePortfolios(portfolios: PortfolioItem[]): Promise<void>
 }
 
 export async function saveReviews(reviews: ReviewItem[]): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { data: existing, error: fetchErr } = await supabase.from("reviews").select("id");
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { data: existing, error: fetchErr } = await admin.from("reviews").select("id");
     if (fetchErr) throw fetchErr;
     const keepIds = new Set(reviews.map((r) => r.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      const { error: delErr } = await supabase.from("reviews").delete().in("id", toDelete);
+      const { error: delErr } = await admin.from("reviews").delete().in("id", toDelete);
       if (delErr) throw delErr;
     }
     if (reviews.length) {
-      const { error } = await supabase.from("reviews").upsert(
+      const { error } = await admin.from("reviews").upsert(
         reviews.map((r) => ({
           id: r.id,
           author: r.author,
@@ -274,17 +291,18 @@ export async function saveReviews(reviews: ReviewItem[]): Promise<void> {
 }
 
 export async function saveServices(services: ServiceItem[]): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { data: existing, error: fetchErr } = await supabase.from("services").select("id");
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { data: existing, error: fetchErr } = await admin.from("services").select("id");
     if (fetchErr) throw fetchErr;
     const keepIds = new Set(services.map((s) => s.id));
     const toDelete = (existing ?? []).map((r) => r.id).filter((id) => !keepIds.has(id));
     if (toDelete.length) {
-      const { error: delErr } = await supabase.from("services").delete().in("id", toDelete);
+      const { error: delErr } = await admin.from("services").delete().in("id", toDelete);
       if (delErr) throw delErr;
     }
     if (services.length) {
-      const { error } = await supabase.from("services").upsert(
+      const { error } = await admin.from("services").upsert(
         services.map((s, idx) => ({
           id: s.id,
           title: s.title,
@@ -307,16 +325,25 @@ export async function saveServices(services: ServiceItem[]): Promise<void> {
 }
 
 export async function uploadMediaFile(file: File, folder: "portfolio" | "clients"): Promise<string> {
-  if (isSupabaseConfigured && supabase) {
-    const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-    const filePath = `${folder}/${uid("img")}.${ext}`;
-    const { error } = await supabase.storage.from("media").upload(filePath, file, {
-      cacheControl: "3600",
-      upsert: false,
+  if (isSupabaseConfigured) {
+    const pin = getSessionAdminPin();
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("folder", folder);
+
+    const res = await fetch(`${supabaseUrl}/functions/v1/admin-ops`, {
+      method: "POST",
+      headers: {
+        apikey: supabaseKey,
+        "x-admin-pin": pin,
+      },
+      body: fd,
     });
-    if (error) throw error;
-    const { data } = supabase.storage.from("media").getPublicUrl(filePath);
-    return data.publicUrl;
+    const json = (await res.json()) as { publicUrl?: string; error?: string };
+    if (!res.ok || !json.publicUrl) {
+      throw new Error(json.error || "Upload failed");
+    }
+    return json.publicUrl;
   }
 
   return new Promise((resolve, reject) => {
@@ -345,8 +372,9 @@ export async function uploadMediaFile(file: File, folder: "portfolio" | "clients
 
 // Inquiries
 export async function loadInquiries(): Promise<InquiryItem[]> {
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { data, error } = await admin
       .from("inquiries")
       .select("*")
       .order("created_at", { ascending: false });
@@ -396,8 +424,9 @@ export async function createInquiry(
 }
 
 export async function updateInquiryStatus(id: string, status: InquiryStatus): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.from("inquiries").update({ status }).eq("id", id);
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { error } = await admin.from("inquiries").update({ status }).eq("id", id);
     if (error) throw error;
     return;
   }
@@ -410,8 +439,9 @@ export async function updateInquiryStatus(id: string, status: InquiryStatus): Pr
 }
 
 export async function deleteInquiry(id: string): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.from("inquiries").delete().eq("id", id);
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { error } = await admin.from("inquiries").delete().eq("id", id);
     if (error) throw error;
     return;
   }
@@ -455,8 +485,9 @@ export async function trackAnalyticsEvent(
 }
 
 export async function loadAnalyticsEvents(): Promise<AnalyticsEvent[]> {
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase
+  if (isSupabaseConfigured) {
+    const admin = requireAdminClient();
+    const { data, error } = await admin
       .from("analytics_events")
       .select("*")
       .order("created_at", { ascending: false })
@@ -473,140 +504,69 @@ export async function loadAnalyticsEvents(): Promise<AnalyticsEvent[]> {
   return readLocal<AnalyticsEvent[]>(KEYS.analytics, []);
 }
 
-// ==========================================
-// Supabase OAuth & Email Auth + Admin Allowlist
-// ==========================================
-export interface AdminAuthCheckResult {
-  status: "authorized" | "unauthorized" | "unauthenticated";
-  email?: string;
-  displayName?: string;
-}
+// Frictionless PIN-only Gate (backed by Supabase private.admin_security + Edge Function)
+export async function verifyAdminPin(pin: string): Promise<boolean> {
+  const cleanPin = pin.trim();
+  if (!cleanPin) return false;
 
-export async function checkCurrentAdminSession(): Promise<AdminAuthCheckResult> {
-  if (!isSupabaseConfigured || !supabase) {
-    return { status: "unauthenticated" };
+  if (isSupabaseConfigured) {
+    const res = await fetch(`${supabaseUrl}/functions/v1/admin-ops`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseKey,
+        "x-admin-pin": cleanPin,
+      },
+      body: JSON.stringify({ action: "verify" }),
+    });
+    if (res.ok) {
+      setSessionAdminPin(cleanPin);
+      return true;
+    }
+    return false;
   }
 
-  const { data: userRes, error: userErr } = await supabase.auth.getUser();
-  if (userErr || !userRes.user) {
-    return { status: "unauthenticated" };
-  }
-
-  const user = userRes.user;
-  const userEmail = (user.email ?? "").trim().toLowerCase();
-  const metaName =
-    (user.user_metadata?.full_name as string | undefined) ||
-    (user.user_metadata?.name as string | undefined) ||
-    "";
-
-  const { data: adminRow, error: adminErr } = await supabase
-    .from("admin_users")
-    .select("email, display_name, user_id")
-    .ilike("email", userEmail)
-    .maybeSingle();
-
-  if (adminErr || !adminRow) {
-    return {
-      status: "unauthorized",
-      email: user.email ?? "",
-      displayName: metaName,
-    };
-  }
-
-  // Link user_id and last_login_at on first OAuth sign-in
-  await supabase
-    .from("admin_users")
-    .update({
-      user_id: user.id,
-      display_name: metaName || adminRow.display_name || "",
-      last_login_at: new Date().toISOString(),
-    })
-    .eq("email", adminRow.email);
-
-  return {
-    status: "authorized",
-    email: adminRow.email,
-    displayName: metaName || adminRow.display_name || adminRow.email,
-  };
-}
-
-export async function signInAdminWithGoogle(): Promise<void> {
-  if (!supabase) throw new Error("Supabase is not configured");
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${window.location.origin}/admin`,
-    },
-  });
-  if (error) throw error;
-}
-
-export async function signInAdminWithPassword(email: string, password: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase is not configured");
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) throw error;
-}
-
-export async function sendAdminMagicLink(email: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase is not configured");
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim(),
-    options: { emailRedirectTo: `${window.location.origin}/admin` },
-  });
-  if (error) throw error;
-}
-
-export async function signOutAdmin(): Promise<void> {
-  if (!supabase) return;
-  await supabase.auth.signOut();
-}
-
-export async function loadAdminUsers(): Promise<AdminUserItem[]> {
-  if (!isSupabaseConfigured || !supabase) return [];
-  const { data, error } = await supabase
-    .from("admin_users")
-    .select("*")
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return (data ?? []).map((r) => ({
-    email: r.email,
-    userId: r.user_id,
-    displayName: r.display_name ?? "",
-    role: r.role ?? "admin",
-    lastLoginAt: r.last_login_at,
-    createdAt: r.created_at,
-  }));
-}
-
-export async function addAdminUser(email: string, displayName = ""): Promise<void> {
-  if (!isSupabaseConfigured || !supabase) return;
-  const cleanEmail = email.trim().toLowerCase();
-  const { error } = await supabase.from("admin_users").upsert({
-    email: cleanEmail,
-    display_name: displayName.trim(),
-    role: "admin",
-  });
-  if (error) throw error;
-}
-
-export async function removeAdminUser(email: string): Promise<void> {
-  if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase.from("admin_users").delete().eq("email", email);
-  if (error) throw error;
-}
-
-// Local Mode PIN fallback (only used when VITE_SUPABASE_* env vars are absent)
-export async function verifyLocalPin(pin: string): Promise<boolean> {
   const savedPin = readLocal<string>(KEYS.pin, DEFAULT_ADMIN_PIN);
-  return pin === savedPin;
+  const ok = cleanPin === savedPin;
+  if (ok) setSessionAdminPin(cleanPin);
+  return ok;
 }
 
-export async function updateLocalPin(currentPin: string, newPin: string): Promise<boolean> {
-  if (newPin.trim().length < 4) return false;
+export async function updateAdminPin(currentPin: string, newPin: string): Promise<boolean> {
+  const cleanCur = currentPin.trim();
+  const cleanNew = newPin.trim();
+  if (cleanNew.length < 4) return false;
+
+  if (isSupabaseConfigured) {
+    const res = await fetch(`${supabaseUrl}/functions/v1/admin-ops`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseKey,
+        "x-admin-pin": cleanCur,
+      },
+      body: JSON.stringify({ action: "update_pin", newPin: cleanNew }),
+    });
+    if (res.ok) {
+      setSessionAdminPin(cleanNew);
+      return true;
+    }
+    return false;
+  }
+
   const savedPin = readLocal<string>(KEYS.pin, DEFAULT_ADMIN_PIN);
-  if (currentPin !== savedPin) return false;
-  writeLocal(KEYS.pin, newPin.trim());
+  if (cleanCur !== savedPin) return false;
+  writeLocal(KEYS.pin, cleanNew);
+  setSessionAdminPin(cleanNew);
   return true;
+}
+
+export function lockAdminSession(): void {
+  setSessionAdminPin("");
+}
+
+export function isAdminSessionActive(): boolean {
+  return Boolean(getSessionAdminPin());
 }
 
 export async function importSiteBundle(bundle: SiteDataBundle): Promise<void> {

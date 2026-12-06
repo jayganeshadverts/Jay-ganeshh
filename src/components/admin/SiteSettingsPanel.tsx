@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Download, KeyRound, Plus, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { useState } from "react";
+import { Download, KeyRound, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,36 +9,18 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSiteData } from "@/context/SiteDataContext";
-import {
-  addAdminUser,
-  importSiteBundle,
-  loadAdminUsers,
-  removeAdminUser,
-  updateLocalPin,
-} from "@/lib/cmsStore";
+import { importSiteBundle, updateAdminPin } from "@/lib/cmsStore";
 import { isSupabaseConfigured } from "@/lib/supabase";
-import type { AdminUserItem, SiteConfig, SiteDataBundle } from "@/types/cms";
+import type { SiteConfig, SiteDataBundle } from "@/types/cms";
 
 export function SiteSettingsPanel() {
   const { data, updateConfig, refresh } = useSiteData();
   const [form, setForm] = useState<SiteConfig>(data.config);
   const [saving, setSaving] = useState(false);
 
-  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>([]);
-  const [newAdminEmail, setNewAdminEmail] = useState("");
-  const [newAdminName, setNewAdminName] = useState("");
-  const [addingAdmin, setAddingAdmin] = useState(false);
-
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [pinSaving, setPinSaving] = useState(false);
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    loadAdminUsers()
-      .then(setAdminUsers)
-      .catch(() => {});
-  }, []);
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,41 +38,6 @@ export function SiteSettingsPanel() {
     }
   };
 
-  const handleAddAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAdminEmail.trim())) {
-      toast.error("Enter a valid Google / email address.");
-      return;
-    }
-    setAddingAdmin(true);
-    try {
-      await addAdminUser(newAdminEmail, newAdminName);
-      const updated = await loadAdminUsers();
-      setAdminUsers(updated);
-      setNewAdminEmail("");
-      setNewAdminName("");
-      toast.success("Authorized admin email added.");
-    } catch {
-      toast.error("Could not add admin email.");
-    } finally {
-      setAddingAdmin(false);
-    }
-  };
-
-  const handleRemoveAdmin = async (email: string) => {
-    if (adminUsers.length <= 1) {
-      toast.error("At least one authorized admin account must remain.");
-      return;
-    }
-    try {
-      await removeAdminUser(email);
-      setAdminUsers((prev) => prev.filter((a) => a.email !== email));
-      toast.success("Admin access removed.");
-    } catch {
-      toast.error("Could not remove admin email.");
-    }
-  };
-
   const handlePinUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPin.trim().length < 4) {
@@ -99,9 +46,9 @@ export function SiteSettingsPanel() {
     }
     setPinSaving(true);
     try {
-      const ok = await updateLocalPin(currentPin.trim(), newPin.trim());
+      const ok = await updateAdminPin(currentPin.trim(), newPin.trim());
       if (ok) {
-        toast.success("Local passcode updated.");
+        toast.success("Admin passcode updated.");
         setCurrentPin("");
         setNewPin("");
       } else {
@@ -147,7 +94,7 @@ export function SiteSettingsPanel() {
         <div>
           <h2 className="text-2xl font-bold text-foreground">Site Content, Contact & Settings</h2>
           <p className="text-sm text-muted-foreground">
-            Update seasonal promo banners, hero copy, About text, contact numbers, hours, and admin access.
+            Update seasonal promo banners, hero copy, About text, contact numbers, hours, and passcode.
           </p>
         </div>
         <Badge variant={isSupabaseConfigured ? "default" : "secondary"}>
@@ -433,101 +380,42 @@ export function SiteSettingsPanel() {
       </form>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {isSupabaseConfigured ? (
-          <Card className="border-border bg-background">
-            <CardHeader>
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span>Authorized Admin Accounts (OAuth)</span>
-              </CardTitle>
-              <CardDescription>
-                Only emails listed here can access <code>/admin</code> and edit database records.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <form onSubmit={handleAddAdmin} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <Card className="border-border bg-background">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">Change Admin Passcode (PIN)</CardTitle>
+            <CardDescription>
+              Minimum 4 digits or characters. Stored hashed in Supabase Postgres.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePinUpdate} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="cur-pin">Current Passcode</Label>
                 <Input
-                  type="email"
-                  placeholder="Gmail / email address"
-                  value={newAdminEmail}
-                  onChange={(e) => setNewAdminEmail(e.target.value)}
-                  className="h-10"
+                  id="cur-pin"
+                  type="password"
+                  value={currentPin}
+                  onChange={(e) => setCurrentPin(e.target.value)}
+                  className="h-11"
                 />
-                <Input
-                  placeholder="Name (optional)"
-                  value={newAdminName}
-                  onChange={(e) => setNewAdminName(e.target.value)}
-                  className="h-10"
-                />
-                <Button type="submit" disabled={addingAdmin} className="h-10 bg-primary text-primary-foreground">
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Add</span>
-                </Button>
-              </form>
-
-              <div className="divide-y divide-border rounded-lg border border-border">
-                {adminUsers.map((adm) => (
-                  <div key={adm.email} className="p-3 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">{adm.email}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {adm.displayName ? `${adm.displayName} · ` : ""}
-                        {adm.lastLoginAt
-                          ? `Last login ${new Date(adm.lastLoginAt).toLocaleDateString("en-IN")}`
-                          : "Awaiting first OAuth login"}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-destructive hover:text-destructive shrink-0"
-                      aria-label={`Remove ${adm.email}`}
-                      onClick={() => handleRemoveAdmin(adm.email)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
               </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="border-border bg-background">
-            <CardHeader>
-              <CardTitle className="text-base font-semibold">Change Local Passcode</CardTitle>
-              <CardDescription>Minimum 4 digits or characters.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handlePinUpdate} className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="cur-pin">Current Passcode</Label>
-                  <Input
-                    id="cur-pin"
-                    type="password"
-                    value={currentPin}
-                    onChange={(e) => setCurrentPin(e.target.value)}
-                    className="h-11"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="new-pin">New Passcode</Label>
-                  <Input
-                    id="new-pin"
-                    type="password"
-                    value={newPin}
-                    onChange={(e) => setNewPin(e.target.value)}
-                    className="h-11"
-                  />
-                </div>
-                <Button type="submit" variant="outline" disabled={pinSaving} className="h-10">
-                  <KeyRound className="h-4 w-4" aria-hidden="true" />
-                  <span>{pinSaving ? "Updating..." : "Update Passcode"}</span>
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        )}
+              <div className="space-y-1.5">
+                <Label htmlFor="new-pin">New Passcode</Label>
+                <Input
+                  id="new-pin"
+                  type="password"
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value)}
+                  className="h-11"
+                />
+              </div>
+              <Button type="submit" variant="outline" disabled={pinSaving} className="h-10">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                <span>{pinSaving ? "Updating..." : "Update Passcode"}</span>
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
         <Card className="border-border bg-background">
           <CardHeader>

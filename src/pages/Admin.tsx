@@ -23,13 +23,12 @@ import { ReviewsPanel } from "@/components/admin/ReviewsPanel";
 import { ServicesPanel } from "@/components/admin/ServicesPanel";
 import { SiteSettingsPanel } from "@/components/admin/SiteSettingsPanel";
 import {
-  checkCurrentAdminSession,
+  isAdminSessionActive,
   loadAnalyticsEvents,
   loadInquiries,
-  signOutAdmin,
-  type AdminAuthCheckResult,
+  lockAdminSession,
 } from "@/lib/cmsStore";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import type { AnalyticsEvent, InquiryItem } from "@/types/cms";
 import brandMark from "@/assets/brand-mark.png";
 
@@ -43,8 +42,6 @@ type AdminTab =
   | "settings"
   | "qr";
 
-const LOCAL_SESSION_KEY = "jga_admin_unlocked_v1";
-
 const TABS: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "insights", label: "Insights", icon: BarChart3 },
   { id: "inquiries", label: "Inquiries", icon: Inbox },
@@ -57,46 +54,11 @@ const TABS: { id: AdminTab; label: string; icon: React.ComponentType<{ className
 ];
 
 const Admin = () => {
-  const [localUnlocked, setLocalUnlocked] = useState(
-    () => !isSupabaseConfigured && sessionStorage.getItem(LOCAL_SESSION_KEY) === "true"
-  );
-  const [authState, setAuthState] = useState<AdminAuthCheckResult>({ status: "unauthenticated" });
-  const [checkingAuth, setCheckingAuth] = useState(isSupabaseConfigured);
+  const [unlocked, setUnlocked] = useState(() => isAdminSessionActive());
   const [activeTab, setActiveTab] = useState<AdminTab>("insights");
   const [events, setEvents] = useState<AnalyticsEvent[]>([]);
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-
-  const verifyAuth = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setCheckingAuth(false);
-      return;
-    }
-    setCheckingAuth(true);
-    try {
-      const result = await checkCurrentAdminSession();
-      setAuthState(result);
-    } finally {
-      setCheckingAuth(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void verifyAuth();
-    if (!isSupabaseConfigured || !supabase) return;
-
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "SIGNED_OUT") {
-        void verifyAuth();
-      }
-    });
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
-  }, [verifyAuth]);
-
-  const isUnlocked = isSupabaseConfigured ? authState.status === "authorized" : localUnlocked;
 
   const loadDashboardFeeds = useCallback(async () => {
     setRefreshing(true);
@@ -110,35 +72,18 @@ const Admin = () => {
   }, []);
 
   useEffect(() => {
-    if (isUnlocked) {
+    if (unlocked) {
       void loadDashboardFeeds();
     }
-  }, [isUnlocked, loadDashboardFeeds]);
+  }, [unlocked, loadDashboardFeeds]);
 
-  const handleLocalUnlock = () => {
-    sessionStorage.setItem(LOCAL_SESSION_KEY, "true");
-    setLocalUnlocked(true);
+  const handleLock = () => {
+    lockAdminSession();
+    setUnlocked(false);
   };
 
-  const handleSignOut = async () => {
-    if (isSupabaseConfigured) {
-      await signOutAdmin();
-      setAuthState({ status: "unauthenticated" });
-    } else {
-      sessionStorage.removeItem(LOCAL_SESSION_KEY);
-      setLocalUnlocked(false);
-    }
-  };
-
-  if (!isUnlocked) {
-    return (
-      <AdminLogin
-        authState={authState}
-        checkingAuth={checkingAuth}
-        onLocalUnlock={handleLocalUnlock}
-        onSignedIn={verifyAuth}
-      />
-    );
+  if (!unlocked) {
+    return <AdminLogin onSuccess={() => setUnlocked(true)} />;
   }
 
   const newInquiryCount = inquiries.filter((i) => i.status === "New").length;
@@ -152,7 +97,7 @@ const Admin = () => {
             <div>
               <p className="text-sm font-bold leading-none">Jay Ganesh Admin</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {isSupabaseConfigured ? authState.email : "Local Browser Mode"}
+                {isSupabaseConfigured ? "Supabase Cloud Connected" : "Local Browser Mode"}
               </p>
             </div>
           </div>
@@ -164,9 +109,9 @@ const Admin = () => {
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleSignOut} className="h-9">
+            <Button variant="ghost" size="sm" onClick={handleLock} className="h-9">
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden sm:inline">Lock</span>
             </Button>
           </div>
         </div>

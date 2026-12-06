@@ -121,15 +121,6 @@ export interface AnalyticsEvent {
   createdAt: string;
 }
 
-export interface AdminUserItem {
-  email: string;
-  userId?: string | null;
-  displayName: string;
-  role: string;
-  lastLoginAt?: string | null;
-  createdAt: string;
-}
-
 export interface SiteDataBundle {
   config: SiteConfig;
   clients: ClientItem[];
