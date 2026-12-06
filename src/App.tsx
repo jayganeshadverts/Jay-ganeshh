@@ -22,6 +22,15 @@ type ViewTransitionDoc = Document & {
   startViewTransition?: (cb: () => void) => { finished: Promise<void> };
 };
 
+const ROUTE_TITLES: Record<string, string> = {
+  "/": "Jay Ganesh Advertising — Flex Printing, LED Boards & Design in Kothrud, Pune",
+  "/about": "About Us — Jay Ganesh Advertising | Kothrud, Pune",
+  "/services": "Services — Flex Printing, LED Sign Boards & Design | Jay Ganesh Advertising",
+  "/portfolio": "Portfolio — Recent Flex Banners & Signage Work | Jay Ganesh Advertising",
+  "/contact": "Contact & Get a Quote — Jay Ganesh Advertising | Kothrud, Pune",
+  "/admin": "Admin Dashboard — Jay Ganesh Advertising",
+};
+
 function focusMainContent() {
   const main = document.getElementById("main-content");
   if (main) {
@@ -36,6 +45,8 @@ function AppRoutes() {
   const isInitialMount = useRef(true);
 
   useEffect(() => {
+    document.title =
+      ROUTE_TITLES[location.pathname] ?? "Page Not Found — Jay Ganesh Advertising";
     trackEvent("page_view", location.pathname);
   }, [location.pathname, trackEvent]);
 

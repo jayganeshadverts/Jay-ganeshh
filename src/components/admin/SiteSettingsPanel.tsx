@@ -11,6 +11,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSiteData } from "@/context/SiteDataContext";
 import { importSiteBundle, updateAdminPin } from "@/lib/cmsStore";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import {
+  cleanMultilineText,
+  cleanPlainText,
+  containsUnsafeMarkup,
+  INQUIRY_LIMITS,
+  isSafeUrl,
+  validateEmailAddress,
+  validateGoogleTagId,
+  validateIndianPhone,
+  validatePinFormat,
+} from "@/lib/validation";
 import type { SiteConfig, SiteDataBundle } from "@/types/cms";
 
 export function SiteSettingsPanel() {
@@ -20,16 +31,99 @@ export function SiteSettingsPanel() {
 
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
   const [pinSaving, setPinSaving] = useState(false);
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    const waCheck = validateIndianPhone(form.contact.whatsapp);
+    if (!waCheck.valid) {
+      toast.error(waCheck.error || "Invalid WhatsApp number.");
+      return;
+    }
+    if (form.contact.secondaryPhone.trim()) {
+      const secCheck = validateIndianPhone(form.contact.secondaryPhone);
+      if (!secCheck.valid) {
+        toast.error(`Secondary phone: ${secCheck.error}`);
+        return;
+      }
+    }
+    const emailCheck = validateEmailAddress(form.contact.email, true);
+    if (!emailCheck.valid) {
+      toast.error(emailCheck.error || "Invalid studio email.");
+      return;
+    }
+    if (!isSafeUrl(form.contact.instagramUrl, { allowRelative: false, allowEmpty: true })) {
+      toast.error("Instagram URL must start with https:// or http://.");
+      return;
+    }
+    if (!isSafeUrl(form.contact.facebookUrl, { allowRelative: false, allowEmpty: true })) {
+      toast.error("Facebook URL must start with https:// or http://.");
+      return;
+    }
+    if (!isSafeUrl(form.contact.mapsUrl, { allowRelative: false, allowEmpty: true })) {
+      toast.error("Google Maps URL must start with https:// or http://.");
+      return;
+    }
+    if (
+      form.promoBanner.enabled &&
+      !isSafeUrl(form.promoBanner.ctaHref, { allowRelative: true, allowEmpty: true })
+    ) {
+      toast.error("Promo button link must be a valid URL or path starting with /.");
+      return;
+    }
+    const gtagCheck = validateGoogleTagId(form.googleTagId ?? "");
+    if (!gtagCheck.valid) {
+      toast.error(gtagCheck.error || "Invalid Google Tag ID.");
+      return;
+    }
+    const brandName = cleanPlainText(form.brandName, 80);
+    const address = cleanMultilineText(form.contact.address, 260);
+    if (!brandName || !address) {
+      toast.error("Brand name and studio address are required.");
+      return;
+    }
+    if (containsUnsafeMarkup(form.heroTitle + form.heroDescription + form.aboutStory + form.aboutMission)) {
+      toast.error("HTML tags or script markup are not allowed in website copy.");
+      return;
+    }
+
     setSaving(true);
     try {
-      await updateConfig({
+      const cleanedConfig: SiteConfig = {
         ...form,
+        brandName,
+        locationBadge: cleanPlainText(form.locationBadge, 80),
+        heroTitle: cleanPlainText(form.heroTitle, 120),
+        heroHighlight: cleanPlainText(form.heroHighlight, 80),
+        heroDescription: cleanMultilineText(form.heroDescription, 600),
+        aboutStory: cleanMultilineText(form.aboutStory, 1200),
+        aboutMission: cleanMultilineText(form.aboutMission, 1200),
+        googleTagId: gtagCheck.value,
+        promoBanner: {
+          ...form.promoBanner,
+          text: cleanPlainText(form.promoBanner.text, 220),
+          ctaLabel: cleanPlainText(form.promoBanner.ctaLabel, 40),
+          ctaHref: cleanPlainText(form.promoBanner.ctaHref, 400),
+        },
+        contact: {
+          ...form.contact,
+          whatsapp: waCheck.formatted,
+          secondaryPhone: form.contact.secondaryPhone.trim()
+            ? validateIndianPhone(form.contact.secondaryPhone).formatted
+            : "",
+          email: emailCheck.value,
+          hours: cleanPlainText(form.contact.hours, 100),
+          instagramHandle: cleanPlainText(form.contact.instagramHandle, 80),
+          instagramUrl: cleanPlainText(form.contact.instagramUrl, 300),
+          facebookUrl: cleanPlainText(form.contact.facebookUrl, 300),
+          mapsUrl: cleanPlainText(form.contact.mapsUrl, 400),
+          address,
+        },
         heroShowcase: data.config.heroShowcase,
-      });
+      };
+      setForm(cleanedConfig);
+      await updateConfig(cleanedConfig);
       toast.success("Website content & contact settings saved.");
     } catch {
       toast.error("Failed to save settings.");
@@ -40,17 +134,27 @@ export function SiteSettingsPanel() {
 
   const handlePinUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPin.trim().length < 4) {
-      toast.error("New passcode must be at least 4 characters.");
+    if (!currentPin.trim()) {
+      toast.error("Please enter your current passcode.");
+      return;
+    }
+    const pinCheck = validatePinFormat(newPin);
+    if (!pinCheck.valid) {
+      toast.error(pinCheck.error || "Invalid passcode format.");
+      return;
+    }
+    if (pinCheck.pin !== confirmPin.trim()) {
+      toast.error("New passcode and confirmation do not match.");
       return;
     }
     setPinSaving(true);
     try {
-      const ok = await updateAdminPin(currentPin.trim(), newPin.trim());
+      const ok = await updateAdminPin(currentPin.trim(), pinCheck.pin);
       if (ok) {
         toast.success("Admin passcode updated.");
         setCurrentPin("");
         setNewPin("");
+        setConfirmPin("");
       } else {
         toast.error("Current passcode did not match.");
       }
@@ -404,8 +508,22 @@ export function SiteSettingsPanel() {
                 <Input
                   id="new-pin"
                   type="password"
+                  maxLength={INQUIRY_LIMITS.pinMax}
                   value={newPin}
-                  onChange={(e) => setNewPin(e.target.value)}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\s/g, ""))}
+                  placeholder="4-20 characters, no spaces"
+                  className="h-11"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="confirm-pin">Confirm New Passcode</Label>
+                <Input
+                  id="confirm-pin"
+                  type="password"
+                  maxLength={INQUIRY_LIMITS.pinMax}
+                  value={confirmPin}
+                  onChange={(e) => setConfirmPin(e.target.value.replace(/\s/g, ""))}
+                  placeholder="Re-enter new passcode"
                   className="h-11"
                 />
               </div>

@@ -14,3 +14,10 @@ export function buildTelHref(phone: string): string {
   const clean = phone.replace(/[^\d+]/g, "");
   return `tel:${clean}`;
 }
+
+export function handleImageFallback(e: React.SyntheticEvent<HTMLImageElement>): void {
+  const img = e.currentTarget;
+  if (img.dataset.fallbackApplied) return;
+  img.dataset.fallbackApplied = "1";
+  img.src = "/placeholder.svg";
+}

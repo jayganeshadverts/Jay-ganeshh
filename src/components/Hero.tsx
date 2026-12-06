@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 import { DEFAULT_SITE_DATA } from "@/data/defaultSiteData";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildWhatsAppUrl } from "@/lib/contactHelpers";
+import { buildWhatsAppUrl, handleImageFallback } from "@/lib/contactHelpers";
 
 export const Hero = () => {
   const { t } = useTranslation();
@@ -80,13 +80,14 @@ export const Hero = () => {
                 onClick={() => trackEvent("portfolio_view", "/", showcaseItems[0].title)}
                 className="group relative aspect-[3/4] overflow-hidden rounded-2xl bg-muted shadow-lux-lg lux-card-interactive"
               >
-                <img
-                  src={showcaseItems[0].imageUrl}
-                  alt={showcaseItems[0].title}
-                  className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]"
-                  fetchPriority="high"
-                  decoding="async"
-                />
+                  <img
+                    src={showcaseItems[0].imageUrl}
+                    alt={showcaseItems[0].title}
+                    onError={handleImageFallback}
+                    className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
               </Link>
             )}
 
@@ -101,6 +102,7 @@ export const Hero = () => {
                   <img
                     src={item.imageUrl}
                     alt={item.title}
+                    onError={handleImageFallback}
                     className="h-full w-full object-cover img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]"
                     loading="eager"
                     decoding="async"

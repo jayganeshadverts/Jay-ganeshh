@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSiteData } from "@/context/SiteDataContext";
+import { cleanMultilineText, cleanPlainText, containsUnsafeMarkup } from "@/lib/validation";
 import type { ReviewItem } from "@/types/cms";
 
 export function ReviewsPanel() {
@@ -58,25 +59,34 @@ export function ReviewsPanel() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!author.trim() || !comment.trim()) {
-      toast.error("Please enter the customer name and review comment.");
+    const cleanAuthor = cleanPlainText(author, 80);
+    const cleanComment = cleanMultilineText(comment, 600);
+    if (!cleanAuthor || cleanAuthor.length < 2 || !cleanComment || cleanComment.length < 5) {
+      toast.error("Please enter the customer name and a review comment (at least 5 characters).");
       return;
     }
+    if (containsUnsafeMarkup(cleanAuthor) || containsUnsafeMarkup(cleanComment)) {
+      toast.error("HTML tags or unsafe characters are not allowed.");
+      return;
+    }
+    const safeRating = Math.min(5, Math.max(1, Math.round(rating)));
 
     setSaving(true);
     try {
+      const cleanRole = cleanPlainText(roleOrCompany, 80);
+      const cleanDate = cleanPlainText(dateLabel, 40);
       let next: ReviewItem[];
       if (editingId) {
         next = data.reviews.map((r) =>
           r.id === editingId
             ? {
                 ...r,
-                author: author.trim(),
-                roleOrCompany: roleOrCompany.trim(),
-                rating,
+                author: cleanAuthor,
+                roleOrCompany: cleanRole,
+                rating: safeRating,
                 source,
-                dateLabel: dateLabel.trim(),
-                comment: comment.trim(),
+                dateLabel: cleanDate,
+                comment: cleanComment,
                 visible,
               }
             : r
@@ -84,14 +94,14 @@ export function ReviewsPanel() {
       } else {
         const added: ReviewItem = {
           id: `rev-${Date.now().toString(36)}`,
-          author: author.trim(),
-          roleOrCompany: roleOrCompany.trim(),
-          rating,
+          author: cleanAuthor,
+          roleOrCompany: cleanRole,
+          rating: safeRating,
           source,
           dateLabel:
-            dateLabel.trim() ||
+            cleanDate ||
             new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
-          comment: comment.trim(),
+          comment: cleanComment,
           visible,
           createdAt: new Date().toISOString(),
         };

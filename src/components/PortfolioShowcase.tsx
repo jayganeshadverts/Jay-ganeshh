@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PortfolioLightbox } from "./PortfolioLightbox";
 import { useSiteData } from "@/context/SiteDataContext";
+import { handleImageFallback } from "@/lib/contactHelpers";
 import type { PortfolioFrameShape, PortfolioItem } from "@/types/cms";
 
 interface PortfolioShowcaseProps {
@@ -148,6 +149,7 @@ export const PortfolioShowcase = ({
                   <img
                     src={item.imageUrl}
                     alt={item.title}
+                    onError={handleImageFallback}
                     className={`${imgClass} img-frame-outline rounded-2xl transition-transform duration-300 group-hover:scale-[1.035]`}
                     loading="lazy"
                     decoding="async"

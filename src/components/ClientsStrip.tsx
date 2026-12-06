@@ -3,6 +3,7 @@ import { Pause, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useSiteData } from "@/context/SiteDataContext";
+import { handleImageFallback } from "@/lib/contactHelpers";
 
 export const ClientsStrip = () => {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ export const ClientsStrip = () => {
             <img
               src={client.logoUrl}
               alt={isClone ? "" : `${client.name} logo`}
+              onError={handleImageFallback}
               className="max-h-12 max-w-[130px] w-auto object-contain opacity-85 transition-all duration-200 group-hover:opacity-100 group-hover:scale-105"
               loading="lazy"
               decoding="async"

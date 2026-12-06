@@ -26,7 +26,7 @@ const About = () => {
                 {t("nav.about")} — {config.brandName}
               </h1>
               <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                {config.aboutStory}
+                {config.tagline}. {t("services_sec.subheading")}
               </p>
             </div>
             <div className="overflow-hidden rounded-2xl bg-muted aspect-[16/10] shadow-lux-lg">

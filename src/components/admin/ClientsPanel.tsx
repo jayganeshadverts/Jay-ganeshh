@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useSiteData } from "@/context/SiteDataContext";
 import { uploadMediaFile } from "@/lib/cmsStore";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { cleanPlainText, isSafeUrl, validateImageUpload } from "@/lib/validation";
 import type { ClientItem } from "@/types/cms";
 
 export function ClientsPanel() {
@@ -51,40 +53,54 @@ export function ClientsPanel() {
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const fileCheck = validateImageUpload(file);
+    if (!fileCheck.valid) {
+      toast.error(fileCheck.error || "Invalid image file.");
+      e.target.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const url = await uploadMediaFile(file, "clients");
       setLogoUrl(url);
       toast.success("Logo ready.");
-    } catch {
-      toast.error("Failed to process logo.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to process logo.");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !logoUrl.trim()) {
+    const cleanName = cleanPlainText(name, 100);
+    const cleanUrl = logoUrl.trim();
+    if (!cleanName || !cleanUrl) {
       toast.error("Please provide a client name and logo.");
+      return;
+    }
+    if (!isSafeUrl(cleanUrl, { allowRelative: true, allowDataImage: !isSupabaseConfigured })) {
+      toast.error("Logo URL must be a valid image URL or uploaded file.");
       return;
     }
 
     setSaving(true);
     try {
+      const cleanSector = cleanPlainText(sector, 60);
       let next: ClientItem[];
       if (editingId) {
         next = data.clients.map((c) =>
           c.id === editingId
-            ? { ...c, name: name.trim(), sector: sector.trim(), logoUrl: logoUrl.trim(), visible }
+            ? { ...c, name: cleanName, sector: cleanSector, logoUrl: cleanUrl, visible }
             : c
         );
       } else {
         const added: ClientItem = {
           id: `client-${Date.now().toString(36)}`,
-          name: name.trim(),
-          sector: sector.trim(),
-          logoUrl: logoUrl.trim(),
+          name: cleanName,
+          sector: cleanSector,
+          logoUrl: cleanUrl,
           visible,
           sortOrder: data.clients.length + 1,
         };

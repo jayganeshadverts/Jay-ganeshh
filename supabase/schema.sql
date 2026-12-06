@@ -93,8 +93,15 @@ create table if not exists public.inquiries (
   email text not null default '',
   service text not null default '',
   message text not null,
-  status text not null default 'New',
-  created_at timestamptz not null default now()
+  status text not null default 'New' check (status in ('New', 'Quoted', 'In Progress', 'Done')),
+  created_at timestamptz not null default now(),
+  constraint inquiries_lengths_check check (
+    char_length(trim(name)) between 2 and 80
+    and char_length(trim(phone)) between 10 and 22
+    and char_length(trim(email)) <= 120
+    and char_length(trim(service)) <= 80
+    and char_length(trim(message)) between 10 and 1500
+  )
 );
 
 -- 9. Website insights events
@@ -138,12 +145,14 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  clean_pin text := trim(coalesce(new_pin, ''));
 begin
-  if length(trim(new_pin)) < 4 then
+  if length(clean_pin) < 4 or length(clean_pin) > 20 or clean_pin ~ '\s' then
     return false;
   end if;
   update private.admin_security
-  set pin_hash = extensions.crypt(trim(new_pin), extensions.gen_salt('bf')),
+  set pin_hash = extensions.crypt(clean_pin, extensions.gen_salt('bf')),
       updated_at = now()
   where id = 'main';
   return found;
@@ -198,7 +207,23 @@ create policy "Admin insert services" on public.services for insert to anon, aut
 create policy "Admin update services" on public.services for update to anon, authenticated using ((select private.has_valid_pin())) with check ((select private.has_valid_pin()));
 create policy "Admin delete services" on public.services for delete to anon, authenticated using ((select private.has_valid_pin()));
 
-create policy "Public submit inquiries" on public.inquiries for insert to anon, authenticated with check (char_length(trim(name)) >= 2 and char_length(trim(message)) >= 4);
+create policy "Public submit inquiries" on public.inquiries for insert to anon, authenticated with check (
+  status = 'New'
+  and char_length(trim(name)) between 2 and 80
+  and trim(name) !~ '[0-9<>]'
+  and char_length(regexp_replace(phone, '\D', '', 'g')) between 10 and 12
+  and (
+    regexp_replace(phone, '\D', '', 'g') ~ '^(91|0)?[6-9][0-9]{9}$'
+    or regexp_replace(phone, '\D', '', 'g') ~ '^0[1-9][0-9]{8,9}$'
+  )
+  and (
+    trim(email) = ''
+    or (char_length(trim(email)) <= 120 and trim(email) ~* '^[^\s@]+@[^\s@]+\.[a-z]{2,12}$')
+  )
+  and char_length(trim(service)) <= 80
+  and char_length(trim(message)) between 10 and 1500
+  and message !~* '<\s*(script|iframe|object|embed|svg)'
+);
 create policy "Admin select inquiries" on public.inquiries for select to anon, authenticated using ((select private.has_valid_pin()));
 create policy "Admin update inquiries" on public.inquiries for update to anon, authenticated using ((select private.has_valid_pin())) with check ((select private.has_valid_pin()));
 create policy "Admin delete inquiries" on public.inquiries for delete to anon, authenticated using ((select private.has_valid_pin()));

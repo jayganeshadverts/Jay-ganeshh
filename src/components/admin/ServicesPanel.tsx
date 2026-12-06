@@ -20,6 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSiteData } from "@/context/SiteDataContext";
 import { SERVICE_ICON_MAP, getServiceIcon } from "@/lib/iconMap";
+import { cleanMultilineText, cleanPlainText, containsUnsafeMarkup } from "@/lib/validation";
 import type { ServiceItem } from "@/types/cms";
 
 const ICON_OPTIONS = Object.keys(SERVICE_ICON_MAP);
@@ -58,15 +59,24 @@ export function ServicesPanel() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) {
+    const cleanTitle = cleanPlainText(title, 80);
+    const cleanDesc = cleanMultilineText(description, 400);
+    if (!cleanTitle || !cleanDesc) {
       toast.error("Please provide a service title and description.");
+      return;
+    }
+    if (containsUnsafeMarkup(cleanTitle) || containsUnsafeMarkup(cleanDesc)) {
+      toast.error("HTML tags or unsafe characters are not allowed.");
       return;
     }
 
     const parsedItems = itemsText
       .split(/\n|,/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+      .map((s) => cleanPlainText(s, 60))
+      .filter(Boolean)
+      .slice(0, 12);
+
+    const cleanTag = cleanPlainText(seasonalTag, 40);
 
     setSaving(true);
     try {
@@ -76,10 +86,10 @@ export function ServicesPanel() {
           s.id === editingId
             ? {
                 ...s,
-                title: title.trim(),
-                description: description.trim(),
+                title: cleanTitle,
+                description: cleanDesc,
                 iconName,
-                seasonalTag: seasonalTag.trim() || undefined,
+                seasonalTag: cleanTag || undefined,
                 items: parsedItems,
                 visible,
               }
@@ -88,10 +98,10 @@ export function ServicesPanel() {
       } else {
         const added: ServiceItem = {
           id: `svc-${Date.now().toString(36)}`,
-          title: title.trim(),
-          description: description.trim(),
+          title: cleanTitle,
+          description: cleanDesc,
           iconName,
-          seasonalTag: seasonalTag.trim() || undefined,
+          seasonalTag: cleanTag || undefined,
           items: parsedItems,
           isFeatured: true,
           visible,

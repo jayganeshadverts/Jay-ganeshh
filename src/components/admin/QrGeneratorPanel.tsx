@@ -7,15 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSiteData } from "@/context/SiteDataContext";
 import { buildWhatsAppUrl } from "@/lib/contactHelpers";
+import { isSafeUrl } from "@/lib/validation";
 
 export function QrGeneratorPanel() {
   const { data } = useSiteData();
-  const originDefault = typeof window !== "undefined" ? window.location.origin : "https://jayganeshadvertising.in";
+  const originDefault = typeof window !== "undefined" ? window.location.origin : "https://jay-ganesh.onrender.com";
   const [siteBaseUrl, setSiteBaseUrl] = useState(originDefault);
   const portfolioQrRef = useRef<HTMLDivElement>(null);
   const waQrRef = useRef<HTMLDivElement>(null);
 
-  const portfolioUrl = `${siteBaseUrl.replace(/\/$/, "")}/portfolio`;
+  const isValidBase = isSafeUrl(siteBaseUrl, { allowRelative: false });
+  const safeBase = (isValidBase ? siteBaseUrl.trim() : originDefault).replace(/\/$/, "");
+  const portfolioUrl = `${safeBase}/portfolio`;
   const whatsappUrl = buildWhatsAppUrl(data.config.contact.whatsapp, data.config.contact.whatsappPrefill);
 
   const downloadSvg = (ref: React.RefObject<HTMLDivElement | null>, filename: string) => {
@@ -56,8 +59,14 @@ export function QrGeneratorPanel() {
               value={siteBaseUrl}
               onChange={(e) => setSiteBaseUrl(e.target.value)}
               placeholder="https://your-domain.com"
+              aria-invalid={!isValidBase}
               className="h-11"
             />
+            {!isValidBase && (
+              <p className="text-xs font-medium text-destructive" role="alert">
+                Enter a valid URL starting with https:// (using {originDefault} in QR preview).
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -21,6 +21,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_SITE_DATA, PORTFOLIO_CATEGORIES } from "@/data/defaultSiteData";
 import { useSiteData } from "@/context/SiteDataContext";
 import { uploadMediaFile } from "@/lib/cmsStore";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import {
+  cleanMultilineText,
+  cleanPlainText,
+  isSafeUrl,
+  validateImageUpload,
+} from "@/lib/validation";
 import type { HeroShowcaseSlot, PortfolioFrameShape, PortfolioItem } from "@/types/cms";
 
 const HERO_SLOT_META = [
@@ -73,6 +80,12 @@ export function PortfolioPanel() {
   const handleHeroUpload = async (idx: 0 | 1 | 2, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const fileCheck = validateImageUpload(file);
+    if (!fileCheck.valid) {
+      toast.error(fileCheck.error || "Invalid image file.");
+      e.target.value = "";
+      return;
+    }
     setHeroUploadingIdx(idx);
     try {
       const url = await uploadMediaFile(file, "portfolio");
@@ -82,10 +95,11 @@ export function PortfolioPanel() {
         return next;
       });
       toast.success(`Hero Slot ${idx + 1} image uploaded.`);
-    } catch {
-      toast.error("Could not upload hero image.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not upload hero image.");
     } finally {
       setHeroUploadingIdx(null);
+      e.target.value = "";
     }
   };
 
@@ -100,11 +114,29 @@ export function PortfolioPanel() {
   };
 
   const handleSaveHeroSlots = async () => {
+    const allowDataUrl = !isSupabaseConfigured;
+    for (let i = 0; i < 3; i += 1) {
+      const slot = heroSlots[i];
+      if (!isSafeUrl(slot.imageUrl, { allowRelative: true, allowDataImage: allowDataUrl })) {
+        toast.error(`Hero Slot ${i + 1} needs a valid image URL or uploaded photo.`);
+        return;
+      }
+      if (!cleanPlainText(slot.title, 120)) {
+        toast.error(`Hero Slot ${i + 1} needs a short title.`);
+        return;
+      }
+    }
+
+    const cleanedSlots = heroSlots.map((slot) => ({
+      imageUrl: slot.imageUrl.trim(),
+      title: cleanPlainText(slot.title, 120),
+    })) as [HeroShowcaseSlot, HeroShowcaseSlot, HeroShowcaseSlot];
+
     setSavingHero(true);
     try {
       await updateConfig({
         ...data.config,
-        heroShowcase: heroSlots,
+        heroShowcase: cleanedSlots,
       });
       toast.success("Hero Top 3 images saved.");
     } catch {
@@ -149,60 +181,86 @@ export function PortfolioPanel() {
   const handlePrimaryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const fileCheck = validateImageUpload(file);
+    if (!fileCheck.valid) {
+      toast.error(fileCheck.error || "Invalid image file.");
+      e.target.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const url = await uploadMediaFile(file, "portfolio");
       setImageUrl(url);
       toast.success("Main image ready.");
-    } catch {
-      toast.error("Could not process image.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not process image.");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 
   const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (!files.length) return;
+    const invalidFile = files.find((f) => !validateImageUpload(f).valid);
+    if (invalidFile) {
+      toast.error(validateImageUpload(invalidFile).error || "Invalid image file.");
+      e.target.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const uploaded = await Promise.all(files.map((f) => uploadMediaFile(f, "portfolio")));
       setGalleryUrls((prev) => [...prev, ...uploaded]);
       toast.success(`Added ${uploaded.length} gallery photo(s).`);
-    } catch {
-      toast.error("Could not upload gallery photo(s).");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not upload gallery photo(s).");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 
   const addGalleryUrl = () => {
     const clean = extraUrlInput.trim();
     if (!clean) return;
+    if (!isSafeUrl(clean, { allowRelative: true, allowDataImage: !isSupabaseConfigured })) {
+      toast.error("Please enter a valid image URL (https://... or /portfolio/...).");
+      return;
+    }
     setGalleryUrls((prev) => [...prev, clean]);
     setExtraUrlInput("");
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !imageUrl.trim()) {
-      toast.error("Please add both a title and a main image.");
+    const cleanTitle = cleanPlainText(title, 120);
+    const cleanUrl = imageUrl.trim();
+    if (!cleanTitle || !cleanUrl) {
+      toast.error("Please add both a project title and a main image.");
+      return;
+    }
+    if (!isSafeUrl(cleanUrl, { allowRelative: true, allowDataImage: !isSupabaseConfigured })) {
+      toast.error("Main cover photo must be a valid image URL or uploaded photo.");
       return;
     }
 
     setSaving(true);
     try {
       const payload = {
-        title: title.trim(),
+        title: cleanTitle,
         category,
         placement: "portfolio" as const,
         frameShape,
-        imageUrl: imageUrl.trim(),
-        galleryUrls,
-        dimensions: dimensions.trim(),
-        material: material.trim(),
-        locationArea: locationArea.trim(),
-        description: description.trim(),
+        imageUrl: cleanUrl,
+        galleryUrls: galleryUrls.filter((u) =>
+          isSafeUrl(u, { allowRelative: true, allowDataImage: !isSupabaseConfigured })
+        ),
+        dimensions: cleanPlainText(dimensions, 60),
+        material: cleanPlainText(material, 80),
+        locationArea: cleanPlainText(locationArea, 80),
+        description: cleanMultilineText(description, 1000),
         isFeatured,
         visible,
       };

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildWhatsAppUrl } from "@/lib/contactHelpers";
+import { buildWhatsAppUrl, handleImageFallback } from "@/lib/contactHelpers";
 import type { PortfolioItem } from "@/types/cms";
 
 interface PortfolioLightboxProps {
@@ -82,6 +82,7 @@ export function PortfolioLightbox({ item, onClose }: PortfolioLightboxProps) {
               <img
                 src={activePhotos[activePhotoIdx] || item.imageUrl}
                 alt={`${item.title} — photo ${activePhotoIdx + 1}`}
+                onError={handleImageFallback}
                 className="max-h-[58dvh] w-auto object-contain"
               />
 

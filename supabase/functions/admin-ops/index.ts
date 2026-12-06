@@ -8,6 +8,16 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MIME_TO_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/gif": "gif",
+};
+
 function jsonRes(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -29,7 +39,7 @@ Deno.serve(async (req: Request) => {
   const dbUrl = Deno.env.get("SUPABASE_DB_URL") ?? "";
 
   const pin = (req.headers.get("x-admin-pin") ?? "").trim();
-  if (!pin) {
+  if (!pin || pin.length > 40) {
     return jsonRes({ error: "Missing admin PIN" }, 401);
   }
 
@@ -48,7 +58,7 @@ Deno.serve(async (req: Request) => {
 
   const contentType = req.headers.get("content-type") ?? "";
 
-  // Handle multipart file uploads into Storage 'media' bucket
+  // Handle multipart raster image uploads into Storage 'media' bucket
   if (contentType.includes("multipart/form-data")) {
     const formData = await req.formData();
     const file = formData.get("file");
@@ -57,14 +67,22 @@ Deno.serve(async (req: Request) => {
       return jsonRes({ error: "Missing file" }, 400);
     }
 
+    const mime = file.type.toLowerCase();
+    const safeExt = MIME_TO_EXT[mime];
+    if (!safeExt) {
+      return jsonRes({ error: "Only PNG, JPG, WebP, GIF, and AVIF images are allowed." }, 400);
+    }
+    if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+      return jsonRes({ error: "Image must be between 1 byte and 8 MB." }, 400);
+    }
+
     const safeFolder = folder === "clients" ? "clients" : "portfolio";
-    const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-    const filePath = `${safeFolder}/${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const filePath = safeFolder + "/" + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8) + "." + safeExt;
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const { error: uploadErr } = await adminClient.storage.from("media").upload(filePath, bytes, {
-      contentType: file.type || "image/png",
+      contentType: mime === "image/jpg" ? "image/jpeg" : mime,
       cacheControl: "3600",
       upsert: false,
     });
@@ -87,12 +105,12 @@ Deno.serve(async (req: Request) => {
 
   if (body.action === "update_pin") {
     const newPin = (body.newPin ?? "").trim();
-    if (newPin.length < 4) {
-      return jsonRes({ error: "New PIN must be at least 4 characters" }, 400);
+    if (newPin.length < 4 || newPin.length > 20 || /\s/.test(newPin)) {
+      return jsonRes({ error: "New PIN must be 4-20 characters with no spaces." }, 400);
     }
     const sql = postgres(dbUrl, { prepare: false });
     try {
-      await sql`select private.set_admin_pin(${newPin})`;
+      await sql.unsafe("select private.set_admin_pin($1)", [newPin]);
       return jsonRes({ ok: true });
     } finally {
       await sql.end({ timeout: 2 });

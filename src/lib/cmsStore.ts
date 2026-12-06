@@ -1,5 +1,13 @@
 import { DEFAULT_ADMIN_PIN, DEFAULT_SITE_DATA } from "@/data/defaultSiteData";
 import {
+  cleanMultilineText,
+  cleanPlainText,
+  isSafeUrl,
+  validateImageUpload,
+  validateInquiryPayload,
+  validatePinFormat,
+} from "@/lib/validation";
+import {
   getAdminSupabaseClient,
   getSessionAdminPin,
   isSupabaseConfigured,
@@ -325,6 +333,11 @@ export async function saveServices(services: ServiceItem[]): Promise<void> {
 }
 
 export async function uploadMediaFile(file: File, folder: "portfolio" | "clients"): Promise<string> {
+  const fileCheck = validateImageUpload(file);
+  if (!fileCheck.valid) {
+    throw new Error(fileCheck.error || "Invalid image file.");
+  }
+
   if (isSupabaseConfigured) {
     const pin = getSessionAdminPin();
     const fd = new FormData();
@@ -396,8 +409,14 @@ export async function loadInquiries(): Promise<InquiryItem[]> {
 export async function createInquiry(
   input: Omit<InquiryItem, "id" | "status" | "createdAt">
 ): Promise<InquiryItem> {
+  const checked = validateInquiryPayload(input);
+  if (!checked.valid) {
+    const firstMsg = Object.values(checked.errors)[0] || "Please check your inquiry details.";
+    throw new Error(firstMsg);
+  }
+
   const item: InquiryItem = {
-    ...input,
+    ...checked.sanitized,
     id: uid("inq"),
     status: "New",
     createdAt: new Date().toISOString(),
@@ -534,8 +553,9 @@ export async function verifyAdminPin(pin: string): Promise<boolean> {
 
 export async function updateAdminPin(currentPin: string, newPin: string): Promise<boolean> {
   const cleanCur = currentPin.trim();
-  const cleanNew = newPin.trim();
-  if (cleanNew.length < 4) return false;
+  const pinCheck = validatePinFormat(newPin);
+  if (!cleanCur || !pinCheck.valid) return false;
+  const cleanNew = pinCheck.pin;
 
   if (isSupabaseConfigured) {
     const res = await fetch(`${supabaseUrl}/functions/v1/admin-ops`, {
@@ -570,10 +590,54 @@ export function isAdminSessionActive(): boolean {
 }
 
 export async function importSiteBundle(bundle: SiteDataBundle): Promise<void> {
+  const allowDataUrl = !isSupabaseConfigured;
+  const cleanHero = (bundle.config?.heroShowcase ?? []).map((slot) => ({
+    title: cleanPlainText(slot.title ?? "", 120),
+    imageUrl: isSafeUrl(slot.imageUrl ?? "", { allowRelative: true, allowDataImage: allowDataUrl })
+      ? slot.imageUrl
+      : "",
+  })) as SiteConfig["heroShowcase"];
+
+  const safeConfig = mergeConfig({
+    ...bundle.config,
+    heroShowcase: cleanHero,
+    contact: {
+      ...bundle.config?.contact,
+      instagramUrl: isSafeUrl(bundle.config?.contact?.instagramUrl ?? "", { allowRelative: false, allowEmpty: true })
+        ? bundle.config?.contact?.instagramUrl ?? ""
+        : "",
+      facebookUrl: isSafeUrl(bundle.config?.contact?.facebookUrl ?? "", { allowRelative: false, allowEmpty: true })
+        ? bundle.config?.contact?.facebookUrl ?? ""
+        : "",
+      mapsUrl: isSafeUrl(bundle.config?.contact?.mapsUrl ?? "", { allowRelative: false, allowEmpty: true })
+        ? bundle.config?.contact?.mapsUrl ?? ""
+        : "",
+    },
+  });
+
+  const safePortfolios = (bundle.portfolios ?? [])
+    .filter((p) => p && isSafeUrl(p.imageUrl ?? "", { allowRelative: true, allowDataImage: allowDataUrl }))
+    .map((p) => ({
+      ...p,
+      title: cleanPlainText(p.title, 120),
+      description: cleanMultilineText(p.description ?? "", 1200),
+      galleryUrls: (p.galleryUrls ?? []).filter((u) =>
+        isSafeUrl(u, { allowRelative: true, allowDataImage: allowDataUrl })
+      ),
+    }));
+
+  const safeClients = (bundle.clients ?? [])
+    .filter((c) => c && isSafeUrl(c.logoUrl ?? "", { allowRelative: true, allowDataImage: allowDataUrl }))
+    .map((c) => ({
+      ...c,
+      name: cleanPlainText(c.name, 100),
+      sector: cleanPlainText(c.sector ?? "", 60),
+    }));
+
   await Promise.all([
-    saveConfig(mergeConfig(bundle.config)),
-    saveClients(bundle.clients ?? []),
-    savePortfolios(bundle.portfolios ?? []),
+    saveConfig(safeConfig),
+    saveClients(safeClients),
+    savePortfolios(safePortfolios),
     saveReviews(bundle.reviews ?? []),
     saveServices(bundle.services ?? []),
   ]);

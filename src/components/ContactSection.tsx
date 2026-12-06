@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, ExternalLink, Instagram, Mail, MapPin, Phone, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -12,6 +12,12 @@ import { WhatsAppIcon } from "./WhatsAppIcon";
 import { useSiteData } from "@/context/SiteDataContext";
 import { createInquiry } from "@/lib/cmsStore";
 import { buildTelHref, buildWhatsAppUrl } from "@/lib/contactHelpers";
+import {
+  cleanPlainText,
+  containsUnsafeMarkup,
+  INQUIRY_LIMITS,
+  validateInquiryPayload,
+} from "@/lib/validation";
 
 export const ContactSection = () => {
   const { t } = useTranslation();
@@ -19,59 +25,101 @@ export const ContactSection = () => {
   const [searchParams] = useSearchParams();
   const { data, trackEvent } = useSiteData();
   const { contact } = data.config;
-  const serviceOptions = data.services.filter((s) => s.visible).map((s) => s.title);
 
-  const preselectedService = searchParams.get("service") || serviceOptions[0] || "Flex & Vinyl Printing";
-  const preselectedProject = searchParams.get("project") || "";
+  const serviceOptions = useMemo(
+    () => data.services.filter((s) => s.visible).map((s) => s.title),
+    [data.services]
+  );
+
+  const resolveServiceParam = (rawParam: string | null): string => {
+    const cleaned = cleanPlainText(rawParam ?? "", INQUIRY_LIMITS.serviceMax);
+    if (!cleaned || containsUnsafeMarkup(cleaned)) {
+      return serviceOptions[0] || "Flex & Vinyl Printing";
+    }
+    if (serviceOptions.includes(cleaned) || cleaned === "Other Custom Printing") {
+      return cleaned;
+    }
+    return "Other Custom Printing";
+  };
+
+  const resolveProjectParam = (rawParam: string | null): string => {
+    const cleaned = cleanPlainText(rawParam ?? "", 120);
+    if (!cleaned || containsUnsafeMarkup(cleaned)) return "";
+    return `Interested in a design/board similar to: ${cleaned}`;
+  };
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [service, setService] = useState(preselectedService);
-  const [message, setMessage] = useState(
-    preselectedProject ? `Interested in a design/board similar to: ${preselectedProject}` : ""
-  );
+  const [service, setService] = useState(() => resolveServiceParam(searchParams.get("service")));
+  const [message, setMessage] = useState(() => resolveProjectParam(searchParams.get("project")));
+  const [websiteTrap, setWebsiteTrap] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmittedText, setLastSubmittedText] = useState<string | null>(null);
+  const lastSubmitAtRef = useRef<number>(0);
 
   useEffect(() => {
     const paramService = searchParams.get("service");
     const paramProject = searchParams.get("project");
-    if (paramService) setService(paramService);
+    if (paramService) {
+      setService(resolveServiceParam(paramService));
+    }
     if (paramProject) {
-      setMessage(`Interested in a design/board similar to: ${paramProject}`);
+      const nextMsg = resolveProjectParam(paramProject);
+      if (nextMsg) setMessage(nextMsg);
     }
-  }, [searchParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, serviceOptions]);
 
-  const validate = () => {
-    const nextErrors: Record<string, string> = {};
-    if (name.trim().length < 2) nextErrors.name = "Please enter your name.";
-    if (phone.replace(/[^\d]/g, "").length < 10) nextErrors.phone = "Please enter a valid 10-digit phone or WhatsApp number.";
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = "Please enter a valid email address.";
-    }
-    if (message.trim().length < 8) nextErrors.message = "Please add a short note about size, quantity, or timeline.";
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+  const handlePhoneChange = (rawValue: string) => {
+    // Allow digits, spaces, +, -, () only while typing
+    const filtered = rawValue.replace(/[^\d+\s\-()]/g, "").slice(0, 18);
+    setPhone(filtered);
+    if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+
+    // Silently ignore automated bot fills on hidden honeypot field
+    if (websiteTrap.trim()) {
+      toast.success(t("contact_sec.form.success"));
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastSubmitAtRef.current < 4000) {
+      toast.error("Please wait a moment before sending another inquiry.");
+      return;
+    }
+
+    const validation = validateInquiryPayload(
+      { name, phone, email, service, message },
+      serviceOptions
+    );
+
+    if (!validation.valid) {
+      setErrors(validation.errors);
+      const firstKey = Object.keys(validation.errors)[0];
+      const fieldIdMap: Record<string, string> = {
+        name: "quote-name",
+        phone: "quote-phone",
+        email: "quote-email",
+        message: "quote-message",
+      };
+      const el = document.getElementById(fieldIdMap[firstKey]);
+      el?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await createInquiry({
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        service,
-        message: message.trim(),
-      });
-      trackEvent("quote_submit", location.pathname, service);
+      await createInquiry(validation.sanitized);
+      lastSubmitAtRef.current = Date.now();
+      trackEvent("quote_submit", location.pathname, validation.sanitized.service);
 
-      const waSummary = `Hello, I am ${name.trim()} (${phone.trim()}). Service: ${service}. Details: ${message.trim()}`;
+      const waSummary = `Hello, I am ${validation.sanitized.name} (${validation.sanitized.phone}). Service: ${validation.sanitized.service}. Details: ${validation.sanitized.message}`;
       setLastSubmittedText(waSummary);
       toast.success(t("contact_sec.form.success"));
       setName("");
@@ -79,8 +127,12 @@ export const ContactSection = () => {
       setEmail("");
       setMessage("");
       setErrors({});
-    } catch {
-      toast.error("Could not save inquiry right now. Please message us directly on WhatsApp.");
+    } catch (err) {
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not save inquiry right now. Please message us directly on WhatsApp.";
+      toast.error(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -223,6 +275,20 @@ export const ContactSection = () => {
           <Card className="rounded-2xl bg-background shadow-lux-md">
             <CardContent className="p-6 sm:p-8">
               <form onSubmit={handleSubmit} noValidate className="space-y-5" aria-labelledby="contact-heading">
+                {/* Invisible anti-bot honeypot field */}
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="quote-company-site">Company Website</label>
+                  <input
+                    id="quote-company-site"
+                    name="companyWebsite"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={websiteTrap}
+                    onChange={(e) => setWebsiteTrap(e.target.value)}
+                  />
+                </div>
+
                 <div className="space-y-1.5">
                   <Label htmlFor="quote-name">
                     {t("contact_sec.form.name")} <span aria-hidden="true" className="text-destructive">*</span>
@@ -232,6 +298,7 @@ export const ContactSection = () => {
                     name="name"
                     type="text"
                     required
+                    maxLength={INQUIRY_LIMITS.nameMax}
                     autoComplete="name"
                     placeholder={t("contact_sec.form.name_ph")}
                     value={name}
@@ -261,16 +328,14 @@ export const ContactSection = () => {
                       type="tel"
                       inputMode="tel"
                       required
+                      maxLength={18}
                       autoComplete="tel"
                       placeholder={t("contact_sec.form.phone_ph")}
                       value={phone}
-                      onChange={(e) => {
-                        setPhone(e.target.value);
-                        if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
-                      }}
+                      onChange={(e) => handlePhoneChange(e.target.value)}
                       aria-invalid={Boolean(errors.phone)}
                       aria-describedby={errors.phone ? "err-phone" : undefined}
-                      className="h-12 text-base"
+                      className="h-12 text-base tabular-nums"
                     />
                     {errors.phone && (
                       <p id="err-phone" className="text-xs font-medium text-destructive" role="alert">
@@ -285,13 +350,14 @@ export const ContactSection = () => {
                       id="quote-email"
                       name="email"
                       type="email"
+                      maxLength={INQUIRY_LIMITS.emailMax}
                       autoComplete="email"
                       autoCapitalize="none"
                       spellCheck={false}
                       placeholder={t("contact_sec.form.email_ph")}
                       value={email}
                       onChange={(e) => {
-                        setEmail(e.target.value);
+                        setEmail(e.target.value.replace(/\s/g, ""));
                         if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
                       }}
                       aria-invalid={Boolean(errors.email)}
@@ -320,22 +386,25 @@ export const ContactSection = () => {
                         {opt}
                       </option>
                     ))}
-                    {service && !serviceOptions.includes(service) && (
-                      <option value={service}>{service}</option>
-                    )}
                     <option value="Other Custom Printing">Other Custom Printing</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="quote-message">
-                    {t("contact_sec.form.message")} <span aria-hidden="true" className="text-destructive">*</span>
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="quote-message">
+                      {t("contact_sec.form.message")} <span aria-hidden="true" className="text-destructive">*</span>
+                    </Label>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {message.length}/{INQUIRY_LIMITS.messageMax}
+                    </span>
+                  </div>
                   <Textarea
                     id="quote-message"
                     name="message"
                     required
                     rows={4}
+                    maxLength={INQUIRY_LIMITS.messageMax}
                     placeholder={t("contact_sec.form.message_ph")}
                     value={message}
                     onChange={(e) => {
