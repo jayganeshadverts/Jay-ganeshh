@@ -2,7 +2,7 @@
 
 Official website and self-serve Staff Admin Dashboard for **Jay Ganesh Advertising** (Kothrud, Pune) — covering Flex & Vinyl Printing, 3D LED & Glow Sign Boards, Shop Signboards, Graphics & Social Media Creatives, Festival Banners, Invitation Cards, and Business Essentials.
 
-Live Deployment: [jay-ganesh.onrender.com](https://jay-ganesh.onrender.com)
+Live Deployment: [jay-ganeshh.vercel.app](https://jay-ganeshh.vercel.app/)
 
 ---
 

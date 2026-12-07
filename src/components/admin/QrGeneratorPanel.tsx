@@ -11,7 +11,7 @@ import { isSafeUrl } from "@/lib/validation";
 
 export function QrGeneratorPanel() {
   const { data } = useSiteData();
-  const originDefault = typeof window !== "undefined" ? window.location.origin : "https://jay-ganesh.onrender.com";
+  const originDefault = typeof window !== "undefined" ? window.location.origin : "https://jay-ganeshh.vercel.app";
   const [siteBaseUrl, setSiteBaseUrl] = useState(originDefault);
   const portfolioQrRef = useRef<HTMLDivElement>(null);
   const waQrRef = useRef<HTMLDivElement>(null);
